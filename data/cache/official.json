@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-11-28T08:56:47.583Z",
+  "fetchedAt": "2026-11-29T08:50:13.034Z",
   "articles": [
     {
       "id": "32da4bd49dca",
@@ -187,7 +187,7 @@
       "title": "Hari Libur Nasional dan Cuti Bersama Tahun 2026",
       "year": 2026,
       "pubDate": null,
-      "fetchedAt": "2026-11-28T08:56:33.612Z",
+      "fetchedAt": "2026-11-29T08:49:58.103Z",
       "status": "accepted",
       "isAmendment": false,
       "counts": {
@@ -355,7 +355,7 @@
       "title": "Hari Libur Nasional dan Cuti Bersama Tahun 2027",
       "year": 2027,
       "pubDate": null,
-      "fetchedAt": "2026-11-28T08:56:42.592Z",
+      "fetchedAt": "2026-11-29T08:50:05.720Z",
       "status": "accepted",
       "isAmendment": false,
       "counts": {
@@ -1493,5 +1493,11 @@
       ]
     }
   ],
-  "errors": []
+  "errors": [
+    {
+      "source": "setkab",
+      "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/",
+      "error": "fetch failed"
+    }
+  ]
 }
