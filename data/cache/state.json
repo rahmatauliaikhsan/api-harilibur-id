@@ -1,10 +1,10 @@
 {
   "community": {
-    "refreshedAt": "2026-12-05T09:07:45.831Z",
+    "refreshedAt": "2026-12-06T08:54:33.161Z",
     "ok": true
   },
   "official": {
-    "refreshedAt": "2026-12-05T09:08:53.601Z",
+    "refreshedAt": "2026-12-06T08:55:42.061Z",
     "ok": true
   },
   "errors": [
@@ -190,12 +190,12 @@
     }
   ],
   "lastRun": {
-    "startedAt": "2026-12-05T09:07:45.343Z",
-    "finishedAt": "2026-12-05T09:08:53.603Z",
+    "startedAt": "2026-12-06T08:54:32.945Z",
+    "finishedAt": "2026-12-06T08:55:42.063Z",
     "skipped": [],
     "results": {
       "community": {
-        "fetchedAt": "2026-12-05T09:07:45.831Z",
+        "fetchedAt": "2026-12-06T08:54:33.161Z",
         "entryCount": 97,
         "sources": [
           {
@@ -258,7 +258,7 @@
         "errors": []
       },
       "official": {
-        "fetchedAt": "2026-12-05T09:08:53.601Z",
+        "fetchedAt": "2026-12-06T08:55:42.061Z",
         "articleCount": 3,
         "results": [
           {
