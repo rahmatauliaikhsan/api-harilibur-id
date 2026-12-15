@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-14T15:42:45.192Z",
+  "fetchedAt": "2026-12-15T20:22:36.964Z",
   "articles": [
     {
       "id": "32da4bd49dca",
@@ -9,7 +9,7 @@
       "title": "Hari Libur Nasional dan Cuti Bersama Tahun 2025",
       "year": 2025,
       "pubDate": null,
-      "fetchedAt": "2026-12-14T15:42:22.778Z",
+      "fetchedAt": "2026-12-15T20:22:18.408Z",
       "status": "accepted",
       "isAmendment": false,
       "counts": {
@@ -187,7 +187,7 @@
       "title": "Hari Libur Nasional dan Cuti Bersama Tahun 2026",
       "year": 2026,
       "pubDate": null,
-      "fetchedAt": "2026-12-14T15:42:29.256Z",
+      "fetchedAt": "2026-12-15T20:22:24.075Z",
       "status": "accepted",
       "isAmendment": false,
       "counts": {
@@ -355,7 +355,7 @@
       "title": "Hari Libur Nasional dan Cuti Bersama Tahun 2027",
       "year": 2027,
       "pubDate": null,
-      "fetchedAt": "2026-12-14T15:42:38.539Z",
+      "fetchedAt": "2026-12-15T20:22:31.669Z",
       "status": "accepted",
       "isAmendment": false,
       "counts": {
@@ -1493,5 +1493,21 @@
       ]
     }
   ],
-  "errors": []
+  "errors": [
+    {
+      "source": "kemenkopmk",
+      "url": "https://www.kemenkopmk.go.id/rss.xml",
+      "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/rss.xml"
+    },
+    {
+      "source": "kemenkopmk",
+      "url": "https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202028",
+      "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202028"
+    },
+    {
+      "source": "kemenkopmk",
+      "url": "https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202029",
+      "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202029"
+    }
+  ]
 }
