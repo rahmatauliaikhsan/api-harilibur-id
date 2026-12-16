@@ -1,10 +1,10 @@
 {
   "community": {
-    "refreshedAt": "2026-12-15T20:21:35.455Z",
+    "refreshedAt": "2026-12-16T12:27:31.050Z",
     "ok": true
   },
   "official": {
-    "refreshedAt": "2026-12-15T20:22:36.964Z",
+    "refreshedAt": "2026-12-16T12:29:02.910Z",
     "ok": true
   },
   "errors": [
@@ -190,12 +190,12 @@
     }
   ],
   "lastRun": {
-    "startedAt": "2026-12-15T20:21:35.032Z",
-    "finishedAt": "2026-12-15T20:22:36.965Z",
+    "startedAt": "2026-12-16T12:27:30.673Z",
+    "finishedAt": "2026-12-16T12:29:02.912Z",
     "skipped": [],
     "results": {
       "community": {
-        "fetchedAt": "2026-12-15T20:21:35.455Z",
+        "fetchedAt": "2026-12-16T12:27:31.050Z",
         "entryCount": 97,
         "sources": [
           {
@@ -258,7 +258,7 @@
         "errors": []
       },
       "official": {
-        "fetchedAt": "2026-12-15T20:22:36.964Z",
+        "fetchedAt": "2026-12-16T12:29:02.910Z",
         "articleCount": 3,
         "results": [
           {
@@ -298,41 +298,9 @@
             "warnings": []
           }
         ],
-        "errors": [
-          {
-            "source": "kemenkopmk",
-            "url": "https://www.kemenkopmk.go.id/rss.xml",
-            "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/rss.xml"
-          },
-          {
-            "source": "kemenkopmk",
-            "url": "https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202028",
-            "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202028"
-          },
-          {
-            "source": "kemenkopmk",
-            "url": "https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202029",
-            "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202029"
-          }
-        ]
+        "errors": []
       }
     },
-    "errors": [
-      {
-        "source": "kemenkopmk",
-        "url": "https://www.kemenkopmk.go.id/rss.xml",
-        "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/rss.xml"
-      },
-      {
-        "source": "kemenkopmk",
-        "url": "https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202028",
-        "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202028"
-      },
-      {
-        "source": "kemenkopmk",
-        "url": "https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202029",
-        "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202029"
-      }
-    ]
+    "errors": []
   }
 }
