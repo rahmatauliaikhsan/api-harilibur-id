@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-22T07:35:18.372Z",
+  "fetchedAt": "2026-12-23T07:17:18.534Z",
   "entries": [
     {
       "date": "2024-01-01",
@@ -612,6 +612,16 @@
       }
     },
     {
+      "date": "2027-01-05",
+      "name": "Isra Mikraj Nabi Muhammad SAW",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Isra and Mi'raj"
+      }
+    },
+    {
       "date": "2027-02-05",
       "name": "Cuti Bersama Tahun Baru Imlek",
       "type": "joint_leave",
@@ -664,6 +674,16 @@
       }
     },
     {
+      "date": "2027-03-08",
+      "name": "Hari Suci Nyepi",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Day of Silence"
+      }
+    },
+    {
       "date": "2027-03-09",
       "name": "Cuti Bersama Idul Fitri",
       "type": "joint_leave",
@@ -690,6 +710,16 @@
       }
     },
     {
+      "date": "2027-03-10",
+      "name": "Idulfitri",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Eid al-Fitr"
+      }
+    },
+    {
       "date": "2027-03-11",
       "name": "Hari Idul Fitri (belum pasti)",
       "type": "national_holiday",
@@ -700,6 +730,16 @@
           "Hari libur nasional"
         ],
         "upstreamUpdated": "20261123 17:05:40"
+      }
+    },
+    {
+      "date": "2027-03-11",
+      "name": "Idulfitri",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Eid al-Fitr"
       }
     },
     {
@@ -755,6 +795,16 @@
       }
     },
     {
+      "date": "2027-03-26",
+      "name": "Wafat Yesus Kristus",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Good Friday"
+      }
+    },
+    {
       "date": "2027-03-28",
       "name": "Hari Paskah",
       "type": "observance",
@@ -769,7 +819,7 @@
     },
     {
       "date": "2027-03-28",
-      "name": "Paskah",
+      "name": "Kebangkitan Yesus Kristus (Paskah)",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
@@ -815,7 +865,7 @@
     },
     {
       "date": "2027-05-06",
-      "name": "Kenaikan Isa Almasih",
+      "name": "Kenaikan Yesus Kristus",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
@@ -834,6 +884,16 @@
           "Hari libur nasional"
         ],
         "upstreamUpdated": "20261123 17:05:40"
+      }
+    },
+    {
+      "date": "2027-05-17",
+      "name": "Iduladha",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Eid al-Adha"
       }
     },
     {
@@ -902,6 +962,16 @@
       }
     },
     {
+      "date": "2027-06-06",
+      "name": "1 Muharam Tahun Baru Islam",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Islamic New Year"
+      }
+    },
+    {
       "date": "2027-08-15",
       "name": "Maulid Nabi Muhammad (belum pasti)",
       "type": "national_holiday",
@@ -912,6 +982,16 @@
           "Hari libur nasional"
         ],
         "upstreamUpdated": "20261123 17:05:40"
+      }
+    },
+    {
+      "date": "2027-08-15",
+      "name": "Maulid Nabi Muhammad SAW",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Prophet Muhammad's Birthday"
       }
     },
     {
@@ -961,6 +1041,26 @@
           "Hari libur nasional"
         ],
         "upstreamUpdated": "20261123 17:05:40"
+      }
+    },
+    {
+      "date": "2027-12-25",
+      "name": "Kelahiran Yesus Kristus",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Christmas Day"
+      }
+    },
+    {
+      "date": "2027-12-26",
+      "name": "Isra Mikraj Nabi Muhammad SAW",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Isra and Mi'raj"
       }
     },
     {
@@ -1175,7 +1275,7 @@
       "label": "Nager.Date — PublicHolidays (ID)",
       "url": "https://date.nager.at/api/v3/PublicHolidays/2027/ID",
       "ok": true,
-      "count": 8,
+      "count": 18,
       "upstreamUpdated": null
     },
     {
