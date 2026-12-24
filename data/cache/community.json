@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-23T07:17:18.534Z",
+  "fetchedAt": "2026-12-24T07:27:31.536Z",
   "entries": [
     {
       "date": "2024-01-01",
@@ -12,8 +12,38 @@
       }
     },
     {
+      "date": "2024-02-08",
+      "name": "Isra Mikraj Nabi Muhammad SAW",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Isra and Mi'raj"
+      }
+    },
+    {
+      "date": "2024-02-10",
+      "name": "Tahun Baru Imlek",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Chinese New Year"
+      }
+    },
+    {
+      "date": "2024-03-11",
+      "name": "Hari Suci Nyepi",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Day of Silence"
+      }
+    },
+    {
       "date": "2024-03-29",
-      "name": "Wafat Isa Almasih",
+      "name": "Wafat Yesus Kristus",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
@@ -23,12 +53,32 @@
     },
     {
       "date": "2024-03-31",
-      "name": "Paskah",
+      "name": "Kebangkitan Yesus Kristus (Paskah)",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
       "metadata": {
         "englishName": "Easter Sunday"
+      }
+    },
+    {
+      "date": "2024-04-10",
+      "name": "Idulfitri",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Eid al-Fitr"
+      }
+    },
+    {
+      "date": "2024-04-11",
+      "name": "Idulfitri",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Eid al-Fitr"
       }
     },
     {
@@ -43,12 +93,22 @@
     },
     {
       "date": "2024-05-09",
-      "name": "Kenaikan Isa Almasih",
+      "name": "Kenaikan Yesus Kristus",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
       "metadata": {
         "englishName": "Ascension Day"
+      }
+    },
+    {
+      "date": "2024-05-23",
+      "name": "Hari Raya Waisak",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Vesak Day"
       }
     },
     {
@@ -62,6 +122,26 @@
       }
     },
     {
+      "date": "2024-06-17",
+      "name": "Iduladha",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Eid al-Adha"
+      }
+    },
+    {
+      "date": "2024-07-07",
+      "name": "1 Muharam Tahun Baru Islam",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Islamic New Year"
+      }
+    },
+    {
       "date": "2024-08-17",
       "name": "Hari Ulang Tahun Kemerdekaan Republik Indonesia",
       "type": "national_holiday",
@@ -72,8 +152,18 @@
       }
     },
     {
+      "date": "2024-09-16",
+      "name": "Maulid Nabi Muhammad SAW",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Prophet Muhammad's Birthday"
+      }
+    },
+    {
       "date": "2024-12-25",
-      "name": "Hari Raya Natal",
+      "name": "Kelahiran Yesus Kristus",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
@@ -92,8 +182,58 @@
       }
     },
     {
+      "date": "2025-01-27",
+      "name": "Isra Mikraj Nabi Muhammad SAW",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Isra and Mi'raj"
+      }
+    },
+    {
+      "date": "2025-01-29",
+      "name": "Tahun Baru Imlek",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Chinese New Year"
+      }
+    },
+    {
+      "date": "2025-03-29",
+      "name": "Hari Suci Nyepi",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Day of Silence"
+      }
+    },
+    {
+      "date": "2025-03-31",
+      "name": "Idulfitri",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Eid al-Fitr"
+      }
+    },
+    {
+      "date": "2025-04-01",
+      "name": "Idulfitri",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Eid al-Fitr"
+      }
+    },
+    {
       "date": "2025-04-18",
-      "name": "Wafat Isa Almasih",
+      "name": "Wafat Yesus Kristus",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
@@ -103,7 +243,7 @@
     },
     {
       "date": "2025-04-20",
-      "name": "Paskah",
+      "name": "Kebangkitan Yesus Kristus (Paskah)",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
@@ -122,8 +262,18 @@
       }
     },
     {
+      "date": "2025-05-12",
+      "name": "Hari Raya Waisak",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Vesak Day"
+      }
+    },
+    {
       "date": "2025-05-29",
-      "name": "Kenaikan Isa Almasih",
+      "name": "Kenaikan Yesus Kristus",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
@@ -142,6 +292,26 @@
       }
     },
     {
+      "date": "2025-06-06",
+      "name": "Iduladha",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Eid al-Adha"
+      }
+    },
+    {
+      "date": "2025-06-27",
+      "name": "1 Muharam Tahun Baru Islam",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Islamic New Year"
+      }
+    },
+    {
       "date": "2025-08-17",
       "name": "Hari Ulang Tahun Kemerdekaan Republik Indonesia",
       "type": "national_holiday",
@@ -152,8 +322,18 @@
       }
     },
     {
+      "date": "2025-09-05",
+      "name": "Maulid Nabi Muhammad SAW",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Prophet Muhammad's Birthday"
+      }
+    },
+    {
       "date": "2025-12-25",
-      "name": "Hari Raya Natal",
+      "name": "Kelahiran Yesus Kristus",
       "type": "national_holiday",
       "tentative": false,
       "sourceId": "nager-date-id",
@@ -1251,7 +1431,7 @@
       "label": "Nager.Date — PublicHolidays (ID)",
       "url": "https://date.nager.at/api/v3/PublicHolidays/2024/ID",
       "ok": true,
-      "count": 8,
+      "count": 17,
       "upstreamUpdated": null
     },
     {
@@ -1259,7 +1439,7 @@
       "label": "Nager.Date — PublicHolidays (ID)",
       "url": "https://date.nager.at/api/v3/PublicHolidays/2025/ID",
       "ok": true,
-      "count": 8,
+      "count": 17,
       "upstreamUpdated": null
     },
     {
