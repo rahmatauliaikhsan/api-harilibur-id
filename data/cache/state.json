@@ -1,10 +1,10 @@
 {
   "community": {
-    "refreshedAt": "2026-12-25T07:41:31.175Z",
+    "refreshedAt": "2026-12-26T07:18:21.403Z",
     "ok": true
   },
   "official": {
-    "refreshedAt": "2026-12-25T07:42:40.074Z",
+    "refreshedAt": "2026-12-26T07:19:25.385Z",
     "ok": true
   },
   "errors": [
@@ -190,13 +190,13 @@
     }
   ],
   "lastRun": {
-    "startedAt": "2026-12-25T07:41:30.859Z",
-    "finishedAt": "2026-12-25T07:42:40.077Z",
+    "startedAt": "2026-12-26T07:18:20.888Z",
+    "finishedAt": "2026-12-26T07:19:25.388Z",
     "skipped": [],
     "results": {
       "community": {
-        "fetchedAt": "2026-12-25T07:41:31.175Z",
-        "entryCount": 135,
+        "fetchedAt": "2026-12-26T07:18:21.403Z",
+        "entryCount": 136,
         "sources": [
           {
             "id": "guangrei-calendar",
@@ -251,14 +251,14 @@
             "label": "Nager.Date — PublicHolidays (ID)",
             "url": "https://date.nager.at/api/v3/PublicHolidays/2029/ID",
             "ok": true,
-            "count": 8,
+            "count": 9,
             "upstreamUpdated": null
           }
         ],
         "errors": []
       },
       "official": {
-        "fetchedAt": "2026-12-25T07:42:40.074Z",
+        "fetchedAt": "2026-12-26T07:19:25.385Z",
         "articleCount": 3,
         "results": [
           {
