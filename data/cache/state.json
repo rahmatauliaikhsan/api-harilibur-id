@@ -1,13 +1,49 @@
 {
   "community": {
-    "refreshedAt": "2026-12-26T07:18:21.403Z",
+    "refreshedAt": "2026-12-27T07:17:50.086Z",
     "ok": true
   },
   "official": {
-    "refreshedAt": "2026-12-26T07:19:25.385Z",
+    "refreshedAt": "2026-12-27T07:18:29.249Z",
     "ok": true
   },
   "errors": [
+    {
+      "at": "2026-12-27T07:18:29.249Z",
+      "source": "setkab",
+      "url": "https://setkab.go.id/feed/",
+      "error": "HTTP 500 untuk https://setkab.go.id/feed/"
+    },
+    {
+      "at": "2026-12-27T07:18:29.249Z",
+      "source": "setkab",
+      "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202028",
+      "error": "HTTP 500 untuk https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202028"
+    },
+    {
+      "at": "2026-12-27T07:18:29.249Z",
+      "source": "setkab",
+      "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202029",
+      "error": "HTTP 500 untuk https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202029"
+    },
+    {
+      "at": "2026-12-27T07:18:29.249Z",
+      "source": "setkab",
+      "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/",
+      "error": "HTTP 500 untuk https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/"
+    },
+    {
+      "at": "2026-12-27T07:18:29.249Z",
+      "source": "setkab",
+      "url": "https://setkab.go.id/inilah-skb-3-menteri-libur-nasional-dan-cuti-bersama-2025/",
+      "error": "HTTP 500 untuk https://setkab.go.id/inilah-skb-3-menteri-libur-nasional-dan-cuti-bersama-2025/"
+    },
+    {
+      "at": "2026-12-27T07:18:29.249Z",
+      "source": "setkab",
+      "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2026/",
+      "error": "HTTP 500 untuk https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2026/"
+    },
     {
       "at": "2026-12-24T07:28:59.506Z",
       "source": "setkab",
@@ -151,51 +187,15 @@
       "source": "setkab",
       "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/",
       "error": "fetch failed"
-    },
-    {
-      "at": "2026-11-04T07:33:09.691Z",
-      "source": "setkab",
-      "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202028",
-      "error": "The operation was aborted due to timeout"
-    },
-    {
-      "at": "2026-11-04T07:33:09.691Z",
-      "source": "setkab",
-      "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202029",
-      "error": "The operation was aborted due to timeout"
-    },
-    {
-      "at": "2026-11-03T07:58:15.132Z",
-      "source": "kemenkopmk",
-      "url": "https://www.kemenkopmk.go.id/rss.xml",
-      "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/rss.xml"
-    },
-    {
-      "at": "2026-11-03T07:58:15.132Z",
-      "source": "kemenkopmk",
-      "url": "https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202028",
-      "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202028"
-    },
-    {
-      "at": "2026-11-03T07:58:15.132Z",
-      "source": "kemenkopmk",
-      "url": "https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202029",
-      "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/search?keys=hari%20libur%20nasional%20cuti%20bersama%20tahun%202029"
-    },
-    {
-      "at": "2026-11-02T07:42:36.684Z",
-      "source": "kemenkopmk",
-      "url": "https://www.kemenkopmk.go.id/rss.xml",
-      "error": "HTTP 403 untuk https://www.kemenkopmk.go.id/rss.xml"
     }
   ],
   "lastRun": {
-    "startedAt": "2026-12-26T07:18:20.888Z",
-    "finishedAt": "2026-12-26T07:19:25.388Z",
+    "startedAt": "2026-12-27T07:17:49.698Z",
+    "finishedAt": "2026-12-27T07:18:29.251Z",
     "skipped": [],
     "results": {
       "community": {
-        "fetchedAt": "2026-12-26T07:18:21.403Z",
+        "fetchedAt": "2026-12-27T07:17:50.086Z",
         "entryCount": 136,
         "sources": [
           {
@@ -258,21 +258,9 @@
         "errors": []
       },
       "official": {
-        "fetchedAt": "2026-12-26T07:19:25.385Z",
+        "fetchedAt": "2026-12-27T07:18:29.249Z",
         "articleCount": 3,
         "results": [
-          {
-            "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/",
-            "sourceId": "setkab",
-            "via": "slug",
-            "year": 2025,
-            "status": "accepted",
-            "counts": {
-              "national_holiday": 17,
-              "joint_leave": 10
-            },
-            "warnings": []
-          },
           {
             "url": "https://www.setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2026",
             "sourceId": "setneg",
@@ -298,9 +286,71 @@
             "warnings": []
           }
         ],
-        "errors": []
+        "errors": [
+          {
+            "source": "setkab",
+            "url": "https://setkab.go.id/feed/",
+            "error": "HTTP 500 untuk https://setkab.go.id/feed/"
+          },
+          {
+            "source": "setkab",
+            "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202028",
+            "error": "HTTP 500 untuk https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202028"
+          },
+          {
+            "source": "setkab",
+            "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202029",
+            "error": "HTTP 500 untuk https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202029"
+          },
+          {
+            "source": "setkab",
+            "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/",
+            "error": "HTTP 500 untuk https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/"
+          },
+          {
+            "source": "setkab",
+            "url": "https://setkab.go.id/inilah-skb-3-menteri-libur-nasional-dan-cuti-bersama-2025/",
+            "error": "HTTP 500 untuk https://setkab.go.id/inilah-skb-3-menteri-libur-nasional-dan-cuti-bersama-2025/"
+          },
+          {
+            "source": "setkab",
+            "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2026/",
+            "error": "HTTP 500 untuk https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2026/"
+          }
+        ]
       }
     },
-    "errors": []
+    "errors": [
+      {
+        "source": "setkab",
+        "url": "https://setkab.go.id/feed/",
+        "error": "HTTP 500 untuk https://setkab.go.id/feed/"
+      },
+      {
+        "source": "setkab",
+        "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202028",
+        "error": "HTTP 500 untuk https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202028"
+      },
+      {
+        "source": "setkab",
+        "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202029",
+        "error": "HTTP 500 untuk https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202029"
+      },
+      {
+        "source": "setkab",
+        "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/",
+        "error": "HTTP 500 untuk https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/"
+      },
+      {
+        "source": "setkab",
+        "url": "https://setkab.go.id/inilah-skb-3-menteri-libur-nasional-dan-cuti-bersama-2025/",
+        "error": "HTTP 500 untuk https://setkab.go.id/inilah-skb-3-menteri-libur-nasional-dan-cuti-bersama-2025/"
+      },
+      {
+        "source": "setkab",
+        "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2026/",
+        "error": "HTTP 500 untuk https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2026/"
+      }
+    ]
   }
 }
