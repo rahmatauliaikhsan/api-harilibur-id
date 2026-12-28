@@ -49,7 +49,7 @@ perubahan muncul.
 ```
 api-harilibur-id/
 ├── data/
-│   ├── skb/2024.json … 2027.json   # baseline SKB terkurasi (sumber kebenaran manual)
+│   ├── skb/2024.json … 2028.json   # baseline SKB terkurasi (sumber kebenaran manual)
 │   └── cache/                      # dibuat otomatis: community.json, official.json, state.json
 ├── src/
 │   ├── server.js                   # HTTP server, router, handler, iCalendar, scheduler
@@ -63,7 +63,7 @@ api-harilibur-id/
 │       ├── refresh.js              # CLI pemutakhiran + diff hasil parse
 │       └── make-fixtures.js        # membuat fixture HTML asli untuk pengujian
 └── test/
-    ├── api.test.js                 # 33 test: dataset, parser, gabungan sumber, HTTP API
+    ├── api.test.js                 # 56 test: dataset, parser, gabungan sumber, updater, HTTP API
     └── fixtures/                   # potongan markup asli setneg/setkab/kemenkopmk
 ```
 
@@ -90,7 +90,8 @@ belakang dan mengulanginya setiap `REFRESH_INTERVAL_MS` (default 12 jam).
 | `CACHE_DIR` | `./data/cache` | Lokasi cache hasil pemutakhiran |
 | `CACHE_TTL_SECONDS` | `21600` | `Cache-Control: max-age` respons API |
 | `CORS_ORIGIN` | `*` | Origin yang diizinkan |
-| `ADMIN_TOKEN` | *(kosong)* | Bila diisi, `POST /api/refresh` wajib `X-API-Key` |
+| `ADMIN_TOKEN` | *(kosong)* | Bila diisi, `POST /api/refresh` wajib header `X-API-Key` (token di query string tidak diterima) |
+| `TRUST_PROXY` | `false` | `true` hanya di belakang reverse proxy tepercaya: `X-Forwarded-For` dipakai untuk rate limit, dan request ber-header proxy ditolak di `/api/refresh` saat `ADMIN_TOKEN` kosong |
 | `AUTO_REFRESH` | `true` | Matikan dengan `false` (mis. untuk CI) |
 | `REFRESH_INTERVAL_MS` | `43200000` | Interval pemutakhiran (12 jam) |
 | `REFRESH_TTL_MS` | `21600000` | Cache internal sebelum sumber diambil ulang (6 jam) |
@@ -111,6 +112,7 @@ Base URL contoh: `http://localhost:3000`
 | GET | `/api/holidays?year=2026&format=ics` | Ekspor iCalendar |
 | GET | `/api/holidays?year=2026&type=joint_leave` | Filter tipe (`national_holiday`, `joint_leave`, `observance`) |
 | GET | `/api/holidays?from=2026-03-01&to=2026-04-30` | Filter rentang tanggal |
+| GET | `/api/holidays?include=observance` | Sertakan hari perayaan dari feed komunitas |
 | GET | `/api/years` | Daftar tahun tersedia + jumlahnya |
 | GET | `/api/today` | Status tanggal hari ini (zona `Asia/Jakarta`) |
 | GET | `/api/check?date=2026-08-17` | Cek satu tanggal |
@@ -121,6 +123,18 @@ Base URL contoh: `http://localhost:3000`
 | GET | `/api/ical?year=2026` | Ekspor iCalendar |
 | POST | `/api/refresh` | Paksa pemutakhiran (`?force=true`, opsional `?sources=official`) |
 | GET | `/health` | Health check |
+
+Catatan perilaku:
+
+- Parameter `limit`, `days`, dan `inclusive` tersedia untuk `/api/next` dan `/api/upcoming`;
+  parameter numerik harus berupa angka utuh (`year=2026abc` ditolak `400`).
+- Tahun tanpa data (mis. `/api/holidays/2030`, `/api/check/2030-01-01`, atau format `ics`)
+  mengembalikan `404 data_not_found`.
+- Endpoint yang bergantung pada tanggal hari ini (`/api/today`, `/api/check` tanpa `date`,
+  `/api/next`/`/api/upcoming` tanpa `from`, serta `/api/holidays` tanpa `year`) memakai
+  `Cache-Control: no-store` agar cache tidak menyajikan tanggal yang salah setelah tengah malam.
+- Entri `tentative: true` diekspor ke iCalendar sebagai `STATUS:TENTATIVE`, dan `DESCRIPTION`
+  menyebut sumber `feed komunitas` bila `sourceKind` bukan dari SKB 3 Menteri.
 
 ### Contoh
 
@@ -211,9 +225,14 @@ https://host/api/holidays?year=2026&format=ics
    - Setiap artikel di-parse, lalu **hanya diterima** bila jumlah tanggalnya
      cocok dengan jumlah yang dinyatakan artikel itu sendiri ("sebanyak 17 hari
      dan 8 hari") dan tidak ada nama hari yang bertentangan dengan kalender.
+   - Kandidat URL baru selalu diprioritaskan sebelum mem-fetch ulang artikel
+     cache, sehingga URL tahun baru tidak tergeser kuota fetch. URL artikel yang
+     ditolak (bukan 404 slug) baru dicoba ulang setelah 7 hari.
 3. **Feed komunitas** (`refreshCommunity`): `guangrei/APIHariLibur_V2` dan
    `nager.date` dipakai untuk mengisi tahun yang belum punya SKB terkurasi,
-   serta menandai tanggal yang "belum pasti".
+   serta menandai tanggal yang "belum pasti". Hasil sumber yang berhasil digabung
+   dengan cache lama; kegagalan total tidak menimpa cache dan tidak memajukan
+   `refreshedAt` agar segera dicoba lagi.
 4. **Pemilihan sumber per tahun** (`store.resolveYearSource`):
    - artikel resmi dipakai bila tanggal tanda tangannya **lebih baru** dari
      baseline (mis. SKB perubahan) → API otomatis menyajikan versi terbaru;
@@ -263,7 +282,7 @@ Nilai `type`: `national_holiday` (hari libur nasional) atau `joint_leave`
 ## Pengujian
 
 ```bash
-npm test              # 33 test: util tanggal, dataset SKB, parser, gabungan sumber, HTTP API
+npm test              # 56 test: util tanggal, dataset SKB, parser, gabungan sumber, updater, HTTP API
 npm run fixtures      # ambil ulang potongan markup asli dari situs resmi (butuh internet)
 ```
 
@@ -366,7 +385,7 @@ tanpa bergantung pada GitHub:
   "officialAgeDays": 0,
   "oldestFetchedAt": "2026-09-26T12:34:56.063Z",
   "ttlDays": 1,
-  "draftYears": [2028],
+  "draftYears": [2028, 2029],
   "staleWarning": null
 }
 ```
@@ -381,11 +400,14 @@ if (data.freshness.staleWarning) console.warn(data.freshness.staleWarning);
 
 ### Tahun berstatus draft
 
-Tahun yang SKB resminya belum terbit dilayani dengan `status: "draft"` dan
-`isDraft: true` di `/api/years`. Seluruh entri ditandai `tentative: true` dan
-`counts.joint_leave` bernilai 0 karena cuti bersama memang belum bisa diketahui
-dari sumber komunitas. Jangan memakai tahun draft untuk keputusan resmi; jalankan
-`npm run refresh -- --force` setelah artikel SKB terbit, lalu ubah
+Tahun yang SKB resminya belum terbit dilayani dengan `status: "draft"` (dataset
+terkurasi) atau `status: "community"` (hanya feed komunitas). Keduanya dilaporkan
+dengan `isDraft: true` di `/api/years` dan `/api/meta`, serta masuk `freshness.draftYears`.
+Seluruh entri tahun-tahun tersebut dipaksa `tentative: true` — termasuk entri dari
+Nager.Date yang di feed aslinya bertanda `tentative: false` — dan
+`counts.joint_leave` untuk draft terkurasi bernilai 0 karena cuti bersama memang belum
+bisa diketahui dari sumber komunitas. Jangan memakai tahun draft untuk keputusan resmi;
+jalankan `npm run refresh -- --force` setelah artikel SKB terbit, lalu ubah
 `data/skb/<tahun>.json` dari `status: "draft"` menjadi `"official"` beserta nomor
 SKB, `signedAt`, dan `sourceUrl` setelah dicocokkan dengan lampiran resmi.
 

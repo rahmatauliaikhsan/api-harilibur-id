@@ -31,7 +31,7 @@ import {
   sleep,
 } from "./sources.js";
 import { parseOfficialHolidayPage } from "./parse-official.js";
-import { sortByDate, todayISO, uniqueBy } from "./utils.js";
+import { sortByDate, todayISO, uniqueBy, yearOf } from "./utils.js";
 
 const CACHE_FILES = {
   community: "community.json",
@@ -41,16 +41,111 @@ const CACHE_FILES = {
 
 export const DEFAULT_REFRESH_TTL_MS = Number(process.env.REFRESH_TTL_MS || 6 * 60 * 60 * 1000);
 const MIN_ACCEPTED_ENTRIES = 4;
+// URL yang ditolak (bukan 404 slug) dicoba ulang paling cepat seminggu sekali,
+// supaya berita yang tidak relevan tidak memenuhi kuota fetch harian.
+export const REJECTED_RETRY_MS = 7 * 24 * 60 * 60 * 1000;
 
 function hashId(value) {
   return createHash("sha1").update(String(value)).digest("hex").slice(0, 12);
 }
 
+/**
+ * Pilih kandidat artikel yang layak di-fetch dengan prioritas:
+ *   0. item feed baru yang belum pernah dilihat
+ *   1. slug tahun baru yang belum pernah dilihat (tahun terbaru dulu)
+ *   2. artikel accepted yang sudah basi (atau mode force) untuk verifikasi ulang
+ *   3. kandidat hasil pencarian yang belum pernah dilihat
+ *   4. URL yang dulu ditolak dan sudah lewat masa tenggang
+ *
+ * Kandidat baru selalu didahulukan dari kandidat cache, sehingga kuota fetch
+ * (maxArticles) tidak habis untuk mem-fetch ulang artikel lama sementara URL
+ * tahun baru (mis. 2028/2029) tidak pernah dicoba.
+ */
+export function selectPendingDetections(
+  detections,
+  {
+    articles = [],
+    rejected = [],
+    force = false,
+    maxArticles = 16,
+    ttlMs = DEFAULT_REFRESH_TTL_MS,
+    rejectedRetryMs = REJECTED_RETRY_MS,
+    now = Date.now(),
+  } = {},
+) {
+  const cachedByUrl = new Map(articles.map((article) => [article.url, article]));
+  const rejectedByUrl = new Map();
+  for (const article of rejected) {
+    if (article?.url && !rejectedByUrl.has(article.url)) rejectedByUrl.set(article.url, article);
+  }
+
+  const candidates = [];
+  detections.forEach((detection, order) => {
+    const cached = cachedByUrl.get(detection.url);
+    const rejectedItem = rejectedByUrl.get(detection.url);
+    const yearWeight = Number(detection.year) || 0;
+    let priority;
+    let rank = 0;
+
+    if (cached) {
+      const age = now - Date.parse(cached.fetchedAt ?? 0);
+      if (!force && Number.isFinite(age) && age <= ttlMs) return;
+      priority = 2;
+      rank = -yearWeight;
+    } else if (rejectedItem) {
+      // Mode force pun tetap menghormati masa tenggang URL yang ditolak.
+      const age = now - Date.parse(rejectedItem.fetchedAt ?? 0);
+      if (Number.isFinite(age) && age <= rejectedRetryMs) return;
+      priority = 4;
+      rank = -yearWeight;
+    } else if (String(detection.via ?? "").includes("feed")) {
+      priority = 0;
+    } else if (detection.via === "slug") {
+      priority = 1;
+      rank = -yearWeight;
+    } else {
+      priority = 3;
+      rank = -yearWeight;
+    }
+    candidates.push({ detection, priority, rank, order });
+  });
+
+  candidates.sort(
+    (a, b) => a.priority - b.priority || a.rank - b.rank || a.order - b.order,
+  );
+  return candidates.slice(0, Math.max(0, Number(maxArticles) || 0)).map((item) => item.detection);
+}
+
+/** Buang bookkeeping rejected yang sudah tidak valid (URL accepted / duplikat). */
+function sanitizeRejected(rejected, articles) {
+  const acceptedUrls = new Set((articles ?? []).filter((item) => item?.url).map((item) => item.url));
+  return uniqueBy(
+    (rejected ?? []).filter((item) => item?.url && !acceptedUrls.has(item.url)),
+    (item) => item.url,
+  );
+}
+
 export class Updater {
-  constructor({ cacheDir, curatedYears = [], log = console }) {
+  constructor({
+    cacheDir,
+    curatedYears = [],
+    log = console,
+    fetchJson: fetchJsonImpl = fetchJson,
+    fetchText: fetchTextImpl = fetchText,
+    delayMs = FETCH_DELAY_MS,
+  }) {
     this.cacheDir = cacheDir;
     this.curatedYears = [...curatedYears].map(Number).filter(Number.isFinite).sort((a, b) => a - b);
     this.log = log;
+    this.fetchJson = fetchJsonImpl;
+    this.fetchText = fetchTextImpl;
+    const delay = Number(delayMs);
+    this.delayMs = Number.isFinite(delay) ? Math.max(0, delay) : FETCH_DELAY_MS;
+    this.queue = Promise.resolve();
+  }
+
+  async wait() {
+    if (this.delayMs > 0) await sleep(this.delayMs);
   }
 
   /* ---------------------------- cache helpers ---------------------------- */
@@ -71,7 +166,8 @@ export class Updater {
   async writeCache(name, data) {
     await this.ensureCacheDir();
     const target = path.join(this.cacheDir, CACHE_FILES[name]);
-    const tmp = `${target}.tmp`;
+    // Nama tmp unik agar dua proses (mis. cron dan server) tidak saling menimpa.
+    const tmp = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
     await fs.writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`, "utf8");
     await fs.rename(tmp, target);
     return target;
@@ -82,7 +178,15 @@ export class Updater {
   }
 
   async readOfficial() {
-    return this.readCache("official", { fetchedAt: null, articles: [], rejected: [], errors: [] });
+    const cache = await this.readCache("official", { fetchedAt: null, articles: [], rejected: [], errors: [] });
+    const articles = Array.isArray(cache.articles) ? cache.articles : [];
+    return {
+      ...cache,
+      articles,
+      // Cache lama bisa menyimpan URL accepted di daftar rejected atau duplikat;
+      // bersihkan saat dibaca agar /api/meta selalu konsisten.
+      rejected: sanitizeRejected(cache.rejected, articles),
+    };
   }
 
   async readState() {
@@ -119,9 +223,14 @@ export class Updater {
 
   async refreshCommunity({ years = null, only = null } = {}) {
     const targetYears = years ?? this.defaultYears();
-    const entries = [];
+    const previous = await this.readCommunity();
+    const previousEntries = Array.isArray(previous.entries) ? previous.entries : [];
+    const freshEntries = [];
     const sources = [];
     const errors = [];
+    const succeededSources = new Set();
+    const failedNagerYears = new Set();
+    let succeededTargets = 0;
 
     for (const source of COMMUNITY_SOURCES) {
       if (only && !only.includes(source.id)) continue;
@@ -131,12 +240,14 @@ export class Updater {
           : [{ year: null, url: source.url() }];
       for (const target of urls) {
         try {
-          const { json } = await fetchJson(target.url);
+          const { json } = await this.fetchJson(target.url);
           const normalized =
             source.id === "guangrei-calendar"
               ? normalizeGuangreiCalendar(json)
               : normalizeNagerDate(json);
-          entries.push(...normalized);
+          freshEntries.push(...normalized);
+          succeededTargets += 1;
+          succeededSources.add(source.id);
           sources.push({
             id: source.id,
             label: source.label,
@@ -148,20 +259,62 @@ export class Updater {
           });
         } catch (error) {
           errors.push({ source: source.id, url: target.url, error: error.message });
+          if (source.id === "nager-date-id" && target.year != null) failedNagerYears.add(Number(target.year));
           sources.push({ id: source.id, label: source.label, url: target.url, ok: false, error: error.message });
         }
       }
     }
 
+    const fetchedAt = new Date().toISOString();
+
+    // Gagal total: jangan timpa cache komunitas dengan daftar kosong. Pertahankan
+    // data lama dan kosongkan refreshedAt supaya percobaan berikutnya tidak
+    // tertahan TTL.
+    if (succeededTargets === 0) {
+      if (errors.length) {
+        await this.mergeState({
+          community: { refreshedAt: null, ok: false },
+          errors: errors.map((error) => ({ at: fetchedAt, ...error })),
+        });
+      }
+      return {
+        fetchedAt: previous.fetchedAt ?? null,
+        entries: previousEntries,
+        sources,
+        errors,
+        ok: false,
+        preserved: previousEntries.length > 0,
+      };
+    }
+
+    // Gabungkan: entri dari sumber yang berhasil diganti dengan data baru; entri
+    // dari sumber/tahun yang gagal (atau tidak diminta) dipertahankan dari cache.
+    const keptEntries = previousEntries.filter((entry) => {
+      if (!entry || typeof entry.date !== "string") return false;
+      const sourceId = entry.sourceId ?? null;
+      if (sourceId === "guangrei-calendar") return !succeededSources.has("guangrei-calendar");
+      if (sourceId === "nager-date-id") {
+        if (failedNagerYears.has(Number(yearOf(entry.date)))) return true;
+        return !succeededSources.has("nager-date-id");
+      }
+      // Sumber tidak dikenal (cache lama): pertahankan agar tidak hilang.
+      return true;
+    });
+    const entries = uniqueBy(
+      sortByDate([...freshEntries, ...keptEntries]),
+      (entry) => `${entry.date}|${entry.type}|${entry.name}`,
+    );
+
     const payload = {
-      fetchedAt: new Date().toISOString(),
-      entries: uniqueBy(sortByDate(entries), (entry) => `${entry.date}|${entry.type}|${entry.name}`),
+      fetchedAt,
+      entries,
       sources,
       errors,
+      ok: errors.length === 0,
     };
     await this.writeCache("community", payload);
     await this.mergeState({
-      community: { refreshedAt: payload.fetchedAt, ok: errors.length < sources.length },
+      community: { refreshedAt: payload.fetchedAt, ok: payload.ok },
       errors: errors.map((error) => ({ at: payload.fetchedAt, ...error })),
     });
     return payload;
@@ -175,8 +328,8 @@ export class Updater {
 
     for (const feed of OFFICIAL_FEEDS) {
       try {
-        await sleep(FETCH_DELAY_MS);
-        const { text } = await fetchText(feed.url);
+        await this.wait();
+        const { text } = await this.fetchText(feed.url);
         const items = selectSkbFeedItems(parseRssItems(text)).slice(0, 40);
         for (const item of items) {
           detections.push({
@@ -208,8 +361,8 @@ export class Updater {
         if (yearsWithData.has(year)) continue;
         for (const search of OFFICIAL_SEARCHES) {
           try {
-            await sleep(FETCH_DELAY_MS);
-            const { text, url } = await fetchText(search.url(year));
+            await this.wait();
+            const { text, url } = await this.fetchText(search.url(year));
             for (const candidate of extractCandidateArticleUrls(text, url).slice(0, 5)) {
               detections.push({ url: candidate, sourceId: search.sourceId, via: "search", year });
             }
@@ -225,7 +378,7 @@ export class Updater {
 
   /** Ambil + parse satu artikel resmi, lalu tentukan diterima/ditolak. */
   async fetchAndParseArticle(detection) {
-    const { text, url } = await fetchText(detection.url);
+    const { text, url } = await this.fetchText(detection.url);
     const parsed = parseOfficialHolidayPage(text, { year: detection.year ?? null, url });
     const entries = parsed.entries.filter((entry) => entry.name);
     const counts = entries.reduce((acc, entry) => {
@@ -266,16 +419,15 @@ export class Updater {
   }
 
   /** Orkestrasi pemutakhiran dari artikel resmi: deteksi -> parse -> simpan. */
-  async refreshOfficial({ years = null, force = false, maxArticles = 12 } = {}) {
+  async refreshOfficial({ years = null, force = false, maxArticles = 16 } = {}) {
     const allYears = years ?? this.defaultYears();
     const currentYear = Number(todayISO().slice(0, 4));
     // Tahun tanpa data terkurasi + jendela verifikasi (tahun lalu s/d dua tahun ke depan).
     const verifyWindow = [currentYear - 1, currentYear, currentYear + 1, currentYear + 2];
     const slugYears = [...new Set([...allYears.filter((year) => !this.curatedYears.includes(Number(year))), ...verifyWindow])]
       .filter((year) => year >= 2020 && year <= currentYear + 3)
-      .sort((a, b) => a - b);
+      .sort((a, b) => b - a);
     const cache = await this.readOfficial();
-    const cachedByUrl = new Map((cache.articles ?? []).map((article) => [article.url, article]));
 
     const collected = await this.collectOfficialDetections({
       years: slugYears,
@@ -283,29 +435,32 @@ export class Updater {
     });
     const errors = [...collected.errors];
 
-    const pending = collected.detections
-      .filter((detection) => {
-        const cached = cachedByUrl.get(detection.url);
-        if (!cached) return true;
-        if (force) return true;
-        return Date.now() - Date.parse(cached.fetchedAt ?? 0) > DEFAULT_REFRESH_TTL_MS;
-      })
-      .slice(0, maxArticles);
+    const pending = selectPendingDetections(collected.detections, {
+      articles: cache.articles ?? [],
+      rejected: cache.rejected ?? [],
+      force,
+      maxArticles,
+    });
 
-    const articles = [...(cache.articles ?? [])];
-    const rejected = [...(cache.rejected ?? [])];
+    let articles = [...(cache.articles ?? [])];
+    let rejected = [...(cache.rejected ?? [])];
     const results = [];
+    let gotNetworkResponse = false;
 
     for (const detection of pending) {
       try {
-        await sleep(FETCH_DELAY_MS);
+        await this.wait();
         const article = await this.fetchAndParseArticle(detection);
+        gotNetworkResponse = true;
         const index = articles.findIndex((item) => item.url === article.url);
         if (article.status === "accepted") {
           if (index >= 0) articles[index] = article;
           else articles.push(article);
+          // URL yang kini diterima tidak boleh tertinggal di daftar rejected.
+          rejected = rejected.filter((item) => item.url !== article.url);
         } else {
           if (index >= 0) articles.splice(index, 1);
+          rejected = rejected.filter((item) => item.url !== article.url);
           rejected.unshift(article);
         }
         results.push({
@@ -321,19 +476,27 @@ export class Updater {
         // 404 pada pola URL kandidat adalah hal normal (slug berubah tiap tahun).
         if (!(detection.via === "slug" && error.status === 404)) {
           errors.push({ source: detection.sourceId, url: detection.url, error: error.message });
+        } else {
+          gotNetworkResponse = true;
         }
       }
     }
 
+    rejected = sanitizeRejected(rejected, articles).slice(0, 20);
+
     const payload = {
       fetchedAt: new Date().toISOString(),
       articles,
-      rejected: rejected.slice(0, 20),
+      rejected,
       errors: errors.slice(-20),
     };
     await this.writeCache("official", payload);
+    // Bila semua fetch gagal total, jangan majukan refreshedAt agar dicoba lagi.
+    const allFetchesFailed = pending.length > 0 && !gotNetworkResponse;
     await this.mergeState({
-      official: { refreshedAt: payload.fetchedAt, ok: results.some((r) => r.status === "accepted") },
+      ...(allFetchesFailed
+        ? { official: { ok: false } }
+        : { official: { refreshedAt: payload.fetchedAt, ok: errors.length === 0 } }),
       errors: errors.map((error) => ({ at: payload.fetchedAt, ...error })),
     });
     return { ...payload, results };
@@ -352,8 +515,21 @@ export class Updater {
     return next;
   }
 
-  /** Jalankan pemutakhiran lengkap (dipakai scheduler, CLI, dan endpoint admin). */
-  async run({
+  /**
+   * Jalankan pemutakhiran lengkap (dipakai scheduler, CLI, dan endpoint admin).
+   * Dijalankan berurutan agar scheduler dan POST /api/refresh tidak saling tumpang
+   * tindih menulis cache yang sama.
+   */
+  run(options = {}) {
+    const task = this.queue.then(() => this.runInternal(options));
+    this.queue = task.then(
+      () => undefined,
+      () => undefined,
+    );
+    return task;
+  }
+
+  async runInternal({
     years = null,
     sources = ["official", "community"],
     force = false,
@@ -373,6 +549,8 @@ export class Updater {
         summary.results.community = {
           fetchedAt: community.fetchedAt,
           entryCount: community.entries.length,
+          ok: community.ok ?? community.errors.length === 0,
+          preserved: Boolean(community.preserved),
           sources: community.sources,
           errors: community.errors,
         };
@@ -402,4 +580,3 @@ export class Updater {
     return summary;
   }
 }
-

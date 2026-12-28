@@ -261,10 +261,11 @@ export function extractSkbMetadata(text, year) {
   for (const candidate of candidates) {
     if (!candidate) continue;
     const candidateYear = Number(candidate.slice(0, 4));
-    // SKB untuk tahun N hampir selalu ditandatangani pada tahun N-1 atau N.
+    // SKB untuk tahun N umumnya ditandatangani pada tahun N-1 (SKB induk) atau
+    // tahun N (SKB perubahan di tahun yang sama).
     const plausible =
       Number.isFinite(candidateYear) &&
-      (!Number.isFinite(targetYear) || (candidateYear >= targetYear - 1 && candidateYear < targetYear));
+      (!Number.isFinite(targetYear) || (candidateYear >= targetYear - 1 && candidateYear <= targetYear));
     if (plausible) {
       signedAt = candidate;
       break;

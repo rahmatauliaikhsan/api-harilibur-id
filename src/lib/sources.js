@@ -229,8 +229,10 @@ function decodeXml(value) {
 export function selectSkbFeedItems(items) {
   const out = [];
   for (const item of items) {
-    const haystack = `${item.title} ${item.link}`.toLowerCase();
-    if (!/(hari[\s-]?libur[\s-]?nasional|cuti[\s-]?bersama|skb)/.test(haystack)) continue;
+    const haystack = `${item.title} ${item.link}`.toLowerCase().replace(/[_/]+/g, " ");
+    // "skb" saja terlalu luas (mis. "SKB pencegahan kekerasan di kampus").
+    // Wajib ada konteks hari libur/cuti bersama/tanggal merah.
+    if (!/(libur[\s-]?nasional|cuti[\s-]?bersama|hari[\s-]?libur|tanggal[\s-]?merah)/.test(haystack)) continue;
     const yearMatch =
       item.title.match(/tahun\s+(20\d{2})/i) ??
       item.link.match(/tahun[-_]?(20\d{2})/i) ??
@@ -256,8 +258,8 @@ export function extractCandidateArticleUrls(html, baseUrl) {
   while ((match = anchorRe.exec(html)) !== null) {
     const href = match[1];
     const label = match[2].replace(/<[^>]+>/g, " ").toLowerCase();
-    const haystack = `${href.toLowerCase()} ${label}`;
-    if (!/libur|cuti|skb/.test(haystack)) continue;
+    const haystack = `${href.toLowerCase()} ${label}`.replace(/[_/-]+/g, " ");
+    if (!/libur|cuti|tanggal merah/.test(haystack)) continue;
     if (!/setkab\.go\.id|setneg\.go\.id|kemenkopmk\.go\.id/.test(new URL(href, baseUrl).href)) continue;
     try {
       urls.add(new URL(href, baseUrl).href.split("#")[0]);

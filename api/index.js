@@ -84,9 +84,20 @@ export default async function handler(req, res) {
     server.emit("request", req, res);
   } catch (err) {
     console.error("[vercel-handler] Error:", err);
+    // Detail error (message/stack) hanya untuk log server, bukan untuk klien.
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
     res.statusCode = 500;
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ ok: false, error: "Internal Server Error", message: err.message, stack: err.stack }));
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(
+      JSON.stringify({
+        ok: false,
+        error: { code: "internal_error", message: "Internal Server Error" },
+      }),
+    );
   }
 }
 

@@ -6,7 +6,7 @@
 
 import http from "node:http";
 import path from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 import { HOLIDAY_TYPES, HolidayStore } from "./lib/store.js";
@@ -24,18 +24,29 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
 
+function envNumber(value, fallback, { min = -Infinity, max = Infinity } = {}) {
+  if (value === undefined || value === null || String(value).trim() === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) return fallback;
+  return parsed;
+}
+
 export const config = {
-  port: Number(process.env.PORT || 3000),
+  port: envNumber(process.env.PORT, 3000, { min: 1, max: 65535 }),
   host: process.env.HOST || "0.0.0.0",
   dataDir: process.env.DATA_DIR || path.join(ROOT_DIR, "data"),
   cacheDir: process.env.CACHE_DIR || path.join(ROOT_DIR, "data", "cache"),
-  cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS || 21600),
+  // 0 berarti tanpa cache HTTP; nilai non-numerik/negatif jatuh ke default 6 jam.
+  cacheTtlSeconds: envNumber(process.env.CACHE_TTL_SECONDS, 21600, { min: 0 }),
   corsOrigin: process.env.CORS_ORIGIN || "*",
   adminToken: process.env.ADMIN_TOKEN || "",
   autoRefresh: (process.env.AUTO_REFRESH ?? "true") !== "false",
-  refreshIntervalMs: Number(process.env.REFRESH_INTERVAL_MS || 12 * 60 * 60 * 1000),
-  refreshTtlMs: Number(process.env.REFRESH_TTL_MS || DEFAULT_REFRESH_TTL_MS),
-  rateLimitPerMinute: Number(process.env.RATE_LIMIT_PER_MINUTE || 0),
+  refreshIntervalMs: envNumber(process.env.REFRESH_INTERVAL_MS, 12 * 60 * 60 * 1000, { min: 1000 }),
+  refreshTtlMs: envNumber(process.env.REFRESH_TTL_MS, DEFAULT_REFRESH_TTL_MS, { min: 0 }),
+  rateLimitPerMinute: envNumber(process.env.RATE_LIMIT_PER_MINUTE, 0, { min: 0 }),
+  // Aktifkan hanya di belakang reverse proxy tepercaya (X-Forwarded-For dipakai
+  // untuk rate limit & pengecekan lokal /api/refresh).
+  trustProxy: process.env.TRUST_PROXY === "true",
   timezone: REFERENCE_TIMEZONE,
 };
 
@@ -44,12 +55,42 @@ const SERVER_VERSION = "1.0.0";
 /* --------------------------------- helper --------------------------------- */
 
 function parseQuery(requestUrl) {
-  const url = new URL(requestUrl, "http://localhost");
-  return { url, query: url.searchParams };
+  const raw = requestUrl || "/";
+  try {
+    // Request target origin-form ("/...") harus selalu diperlakukan sebagai path,
+    // termasuk bila diawali "//" (tanpa ini `//[` dianggap host tidak valid).
+    const url = raw.startsWith("/")
+      ? new URL(`http://localhost${raw}`)
+      : new URL(raw, "http://localhost");
+    return { url, query: url.searchParams };
+  } catch {
+    const error = new Error("URL permintaan tidak valid");
+    error.status = 400;
+    error.code = "invalid_url";
+    throw error;
+  }
 }
 
 function hashBody(body) {
   return `"${createHash("sha1").update(body).digest("base64url").slice(0, 22)}"`;
+}
+
+function etagMatches(header, etag) {
+  if (!header) return false;
+  return String(header)
+    .split(",")
+    .some((raw) => {
+      const tag = raw.trim();
+      if (tag === "*") return true;
+      return tag.replace(/^W\//, "") === etag;
+    });
+}
+
+function safeEqual(a, b) {
+  // Bandingkan digest berpanjang tetap agar panjang token asli tidak bocor.
+  const left = createHash("sha256").update(String(a ?? "")).digest();
+  const right = createHash("sha256").update(String(b ?? "")).digest();
+  return timingSafeEqual(left, right);
 }
 
 function send(req, res, status, body, { contentType = "application/json; charset=utf-8", ttl = null } = {}) {
@@ -59,17 +100,25 @@ function send(req, res, status, body, { contentType = "application/json; charset
     "access-control-allow-methods": "GET,HEAD,POST,OPTIONS",
     "access-control-allow-headers": "content-type,x-api-key",
     "x-server": `api-harilibur-id/${SERVER_VERSION}`,
+    ...(config.corsOrigin !== "*" ? { vary: "Origin" } : {}),
   };
   if (ttl) {
     headers["cache-control"] = `public, max-age=${ttl}, stale-while-revalidate=${ttl * 2}`;
-    // ETag dihitung tanpa kolom volatil (generatedAt) supaya cache tetap valid antar permintaan.
-    headers.etag = hashBody(body.replace(/"generatedAt":\s*"[^"]+",?/, ""));
-    if (req.headers["if-none-match"] === headers.etag || req.headers["if-none-match"] === "*") {
+    // ETag dihitung tanpa kolom volatil (generatedAt/dataLoadedAt/DTSTAMP) supaya
+    // cache tetap valid antar permintaan dan antar cold start.
+    headers.etag = hashBody(
+      body
+        .replace(/"generatedAt":\s*"[^"]+",?/g, "")
+        .replace(/"dataLoadedAt":\s*"[^"]+",?/g, "")
+        .replace(/^DTSTAMP:[^\r\n]*\r?\n?/gm, ""),
+    );
+    if (etagMatches(req.headers["if-none-match"], headers.etag)) {
       res.writeHead(304, {
         "content-type": headers["content-type"],
         "cache-control": headers["cache-control"],
         etag: headers.etag,
         "access-control-allow-origin": headers["access-control-allow-origin"],
+        ...(headers.vary ? { vary: headers.vary } : {}),
         "x-server": headers["x-server"],
       });
       res.end();
@@ -142,7 +191,9 @@ function parseBooleanParam(value, fallback = false) {
 
 function parseIntParam(value, { fallback, min, max, field }) {
   if (value === null || value === undefined || value === "") return fallback;
-  const parsed = Number.parseInt(String(value), 10);
+  const raw = String(value).trim();
+  if (!/^-?\d+$/.test(raw)) throw badRequest(`${field} harus berupa angka`);
+  const parsed = Number.parseInt(raw, 10);
   if (!Number.isFinite(parsed)) throw badRequest(`${field} harus berupa angka`);
   if (min !== undefined && parsed < min) throw badRequest(`${field} minimal ${min}`);
   if (max !== undefined && parsed > max) throw badRequest(`${field} maksimal ${max}`);
@@ -171,7 +222,10 @@ function buildFreshness(store, state, { now = Date.now() } = {}) {
     : null;
   const dataAgeDays = ageDays(oldest);
   const ttlDays = Math.max(1, Math.round(config.refreshTtlMs / 86_400_000));
-  const draftYears = store.curatedYears().filter((year) => store.curated.get(year)?.status === "draft");
+  const draftYears = store
+    .listYears()
+    .filter(isDraftYear)
+    .map((item) => item.year);
   const staleWarning =
     dataAgeDays === null
       ? "Belum ada data hasil refresh; API memakai dataset SKB terkurasi."
@@ -197,6 +251,11 @@ function storeMeta(store) {
     communityFetchedAt: store.community?.fetchedAt ?? null,
     officialFetchedAt: store.official?.fetchedAt ?? null,
   };
+}
+
+/** Tahun dianggap draft/belum resmi bila SKB belum terbit atau hanya dari feed komunitas. */
+function isDraftYear(item) {
+  return item?.status === "draft" || item?.sourceKind === "community";
 }
 
 /* ------------------------------- dokumentasi ------------------------------- */
@@ -228,12 +287,15 @@ function apiDocs() {
       { method: "GET", path: "/health", description: "Health check" },
     ],
     queryParameters: {
-      year: "tahun 4 digit (2024-2030)",
+      year: "tahun 4 digit (2000-2100)",
       type: `filter tipe: ${HOLIDAY_TYPES.join(" | ")} (bisa dipisah koma)`,
       include: "tambahkan 'observance' untuk menyertakan hari perayaan dari feed komunitas",
       from: "YYYY-MM-DD (batas bawah)",
       to: "YYYY-MM-DD (batas atas)",
       format: "json (default) | ics",
+      limit: "jumlah maksimum hasil (/api/next, /api/upcoming)",
+      days: "rentang hari ke depan (/api/next, /api/upcoming)",
+      inclusive: "sertakan tanggal 'from' (/api/upcoming, default true)",
     },
     dataSources: [
       "data/skb/<tahun>.json — data SKB 3 Menteri terkurasi (baseline terverifikasi)",
@@ -255,7 +317,12 @@ const routes = [
   { method: "GET", pattern: /^\/api\/holidays\/(\d{4})$/, handler: (ctx) => ctx.handleHolidays(ctx.params[0]) },
   { method: "GET", pattern: /^\/api\/years$/, handler: (ctx) => ctx.handleYears() },
   { method: "GET", pattern: /^\/api\/meta$/, handler: (ctx) => ctx.handleMeta() },
-  { method: "GET", pattern: /^\/api\/today$/, handler: (ctx) => ctx.handleCheck(todayISO(config.timezone)) },
+  {
+    method: "GET",
+    pattern: /^\/api\/today$/,
+    handler: (ctx) => ctx.handleCheck(todayISO(config.timezone), { relative: true }),
+  },
+  // Catatan: /api/today sengaja no-store karena bergantung pada tanggal hari ini.
   { method: "GET", pattern: /^\/api\/check$/, handler: (ctx) => ctx.handleCheck() },
   {
     method: "GET",
@@ -300,21 +367,19 @@ async function handleHealth(ctx) {
 
 async function handleHolidays(ctx, yearFromPath) {
   const currentYear = Number(todayISO(config.timezone).slice(0, 4));
-  const yearRaw = yearFromPath ?? ctx.query.get("year") ?? String(currentYear);
+  const yearQuery = ctx.query.get("year");
+  // Tanpa year eksplisit, respons bergantung pada tahun berjalan: jangan di-cache lama.
+  const relative = !yearFromPath && (yearQuery === null || yearQuery === "");
+  const yearRaw = yearFromPath ?? yearQuery ?? String(currentYear);
   const year = parseIntParam(yearRaw, { field: "year", min: 2000, max: 2100 });
   const types = parseTypesParam(ctx.query.get("type"));
   const from = parseDateParam(ctx.query.get("from"), { field: "from" });
   const to = parseDateParam(ctx.query.get("to"), { field: "to" });
   const data = ctx.store.yearData(year, { includeObservance: includeObservance(ctx), types, from, to });
-  const format = String(ctx.query.get("format") ?? "json").toLowerCase();
+  const ttl = relative ? 0 : config.cacheTtlSeconds;
 
-  if (format === "ics" || format === "ical") {
-    const body = buildIcal(data.entries, { year });
-    send(ctx.req, ctx.res, 200, body, { contentType: "text/calendar; charset=utf-8", ttl: config.cacheTtlSeconds });
-    return;
-  }
-  if (format !== "json") throw badRequest(`format tidak dikenal: ${format}. Pilihan: json, ics`);
-
+  // 404 harus dicek sebelum cabang format: tahun tanpa data tidak boleh
+  // mengembalikan kalender iCalendar kosong dengan status 200.
   if (!data.entries.length && data.sourceKind === "none") {
     return sendError(
       ctx.req,
@@ -327,6 +392,14 @@ async function handleHolidays(ctx, yearFromPath) {
         .join(", ")}`,
     );
   }
+
+  const format = String(ctx.query.get("format") ?? "json").toLowerCase();
+  if (format === "ics" || format === "ical") {
+    const body = buildIcal(data.entries, { year });
+    send(ctx.req, ctx.res, 200, body, { contentType: "text/calendar; charset=utf-8", ttl });
+    return;
+  }
+  if (format !== "json") throw badRequest(`format tidak dikenal: ${format}. Pilihan: json, ics`);
 
   sendJson(
     ctx.req,
@@ -345,6 +418,7 @@ async function handleHolidays(ctx, yearFromPath) {
       },
       storeMeta(ctx.store),
     ),
+    { ttl },
   );
 }
 
@@ -358,7 +432,7 @@ async function handleYears(ctx) {
       {
         currentYear: Number(todayISO(config.timezone).slice(0, 4)),
         count: years.length,
-        years: years.map((item) => ({ ...item, isDraft: item.status === "draft" })),
+        years: years.map((item) => ({ ...item, isDraft: isDraftYear(item) })),
       },
       storeMeta(ctx.store),
     ),
@@ -378,7 +452,7 @@ async function handleMeta(ctx) {
           year,
           status,
           sourceKind,
-          isDraft: status === "draft",
+          isDraft: isDraftYear({ status, sourceKind }),
           counts,
           skbNumbers: skb?.numbers ?? [],
           skbSignedAt: skb?.signedAt ?? null,
@@ -432,17 +506,37 @@ async function handleMeta(ctx) {
   );
 }
 
-async function handleCheck(ctx, dateFromPath) {
-  const raw = dateFromPath ?? ctx.query.get("date") ?? todayISO(config.timezone);
+async function handleCheck(ctx, dateFromPath, { relative = false } = {}) {
+  const dateQuery = ctx.query.get("date");
+  const raw = dateFromPath ?? dateQuery ?? todayISO(config.timezone);
+  // /api/today, /api/check tanpa ?date=, atau tanggal yang sama dengan hari ini
+  // tidak boleh di-cache lama karena bergantung pada jam dinding.
+  const isRelative = relative || (!dateFromPath && (dateQuery === null || dateQuery === ""));
   const date = parseDateParam(raw, { field: "date" });
   if (!date) throw badRequest("parameter date wajib diisi, contoh: /api/check?date=2026-08-17");
   const info = ctx.store.checkDate(date);
   if (!info) throw badRequest(`tanggal tidak valid: ${raw}`);
-  sendJson(ctx.req, ctx.res, 200, envelope(info, storeMeta(ctx.store)));
+  if (info.dataAvailable === false) {
+    return sendError(
+      ctx.req,
+      ctx.res,
+      404,
+      "data_not_found",
+      `Data hari libur untuk tahun ${info.year} belum tersedia, jadi status hari kerja tanggal ${date} tidak diketahui.`,
+    );
+  }
+  sendJson(
+    ctx.req,
+    ctx.res,
+    200,
+    envelope(info, storeMeta(ctx.store)),
+    { ttl: isRelative ? 0 : config.cacheTtlSeconds },
+  );
 }
 
 async function handleNext(ctx) {
-  const from = parseDateParam(ctx.query.get("from"), { field: "from", fallback: todayISO(config.timezone) });
+  const fromParam = ctx.query.get("from");
+  const from = parseDateParam(fromParam, { field: "from", fallback: todayISO(config.timezone) });
   const limit = parseIntParam(ctx.query.get("limit"), { field: "limit", fallback: 1, min: 1, max: 100 });
   const days = parseIntParam(ctx.query.get("days"), { field: "days", fallback: null, min: 1, max: 800 });
   const types = parseTypesParam(ctx.query.get("type"));
@@ -461,11 +555,13 @@ async function handleNext(ctx) {
       { from, count: holidays.length, holidays },
       storeMeta(ctx.store),
     ),
+    { ttl: fromParam ? config.cacheTtlSeconds : 0 },
   );
 }
 
 async function handleUpcoming(ctx) {
-  const from = parseDateParam(ctx.query.get("from"), { field: "from", fallback: todayISO(config.timezone) });
+  const fromParam = ctx.query.get("from");
+  const from = parseDateParam(fromParam, { field: "from", fallback: todayISO(config.timezone) });
   const days = parseIntParam(ctx.query.get("days"), { field: "days", fallback: 30, min: 1, max: 800 });
   const limit = parseIntParam(ctx.query.get("limit"), { field: "limit", fallback: null, min: 1, max: 200 });
   const types = parseTypesParam(ctx.query.get("type"));
@@ -482,6 +578,7 @@ async function handleUpcoming(ctx) {
     ctx.res,
     200,
     envelope({ from, days, count: holidays.length, holidays }, storeMeta(ctx.store)),
+    { ttl: fromParam ? config.cacheTtlSeconds : 0 },
   );
 }
 
@@ -490,7 +587,7 @@ async function handleIcal(ctx) {
   const year = parseIntParam(ctx.query.get("year") ?? String(currentYear), { field: "year", min: 2000, max: 2100 });
   const types = parseTypesParam(ctx.query.get("type"));
   const data = ctx.store.yearData(year, { includeObservance: includeObservance(ctx), types });
-  if (!data.entries.length) {
+  if (!data.entries.length || data.sourceKind === "none") {
     return sendError(ctx.req, ctx.res, 404, "data_not_found", `Belum ada data untuk tahun ${year}`);
   }
   const body = buildIcal(data.entries, { year });
@@ -510,20 +607,30 @@ async function handleRefresh(ctx) {
     );
   }
   if (config.adminToken) {
-    const token = ctx.req.headers["x-api-key"] ?? ctx.query.get("token");
-    if (token !== config.adminToken) {
+    // Token hanya diterima lewat header (bukan ?token= agar tidak bocor ke log/riwayat).
+    const token = ctx.req.headers["x-api-key"];
+    if (typeof token !== "string" || !safeEqual(token, config.adminToken)) {
       return sendError(ctx.req, ctx.res, 401, "unauthorized", "Header X-API-Key tidak valid.");
     }
   } else {
     const remote = ctx.req.socket.remoteAddress ?? "";
     const isLocal = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(remote);
-    if (!isLocal) {
+    // Di belakang reverse proxy lokal (nginx/caddy), semua request tampak dari
+    // loopback. Tolak request yang membawa header proxy agar tidak membuka akses
+    // anonim ke /api/refresh hanya karena bind ke localhost.
+    const viaProxy = Boolean(
+      ctx.req.headers["x-forwarded-for"] ||
+        ctx.req.headers.forwarded ||
+        ctx.req.headers["x-real-ip"] ||
+        ctx.req.headers["cf-connecting-ip"],
+    );
+    if (!isLocal || viaProxy) {
       return sendError(
         ctx.req,
         ctx.res,
         403,
         "forbidden",
-        "Set variabel ADMIN_TOKEN untuk mengizinkan refresh dari luar localhost.",
+        "Set variabel ADMIN_TOKEN untuk mengizinkan refresh dari luar localhost atau di belakang reverse proxy.",
       );
     }
   }
@@ -578,6 +685,10 @@ export function buildIcal(entries, { year = null, calendarName = null } = {}) {
     `X-WR-TIMEZONE:${config.timezone}`,
   ];
   for (const entry of entries) {
+    const sourceLabel =
+      entry.sourceKind === "community"
+        ? "feed komunitas (belum terverifikasi SKB 3 Menteri)"
+        : "SKB 3 Menteri";
     lines.push(
       "BEGIN:VEVENT",
       `UID:${entry.date}-${entry.type}@api-harilibur-id`,
@@ -586,10 +697,10 @@ export function buildIcal(entries, { year = null, calendarName = null } = {}) {
       `DTEND;VALUE=DATE:${(addDaysISO(entry.date, 1) ?? entry.date).replace(/-/g, "")}`,
       `SUMMARY:${escapeICS(entry.name ?? "Hari Libur")}`,
       `DESCRIPTION:${escapeICS(
-        `${entry.type_label ?? entry.type}${entry.tentative ? " (belum pasti)" : ""} — sumber: SKB 3 Menteri`,
+        `${entry.type_label ?? entry.type}${entry.tentative ? " (belum pasti)" : ""} — sumber: ${sourceLabel}`,
       )}`,
       "TRANSP:TRANSPARENT",
-      "STATUS:CONFIRMED",
+      `STATUS:${entry.tentative ? "TENTATIVE" : "CONFIRMED"}`,
       "END:VEVENT",
     );
   }
@@ -599,12 +710,28 @@ export function buildIcal(entries, { year = null, calendarName = null } = {}) {
 
 /* ------------------------------ rate limiter ------------------------------- */
 
+function rateLimitKey(req) {
+  if (config.trustProxy) {
+    const forwarded = req.headers["x-forwarded-for"];
+    if (typeof forwarded === "string" && forwarded.trim()) return forwarded.split(",")[0].trim();
+  }
+  return req.socket.remoteAddress ?? "unknown";
+}
+
 function createRateLimiter(limitPerMinute) {
-  if (!limitPerMinute) return null;
+  if (!Number.isFinite(limitPerMinute) || limitPerMinute <= 0) return null;
   const buckets = new Map();
+  let lastSweep = Date.now();
   return (req) => {
-    const key = req.socket.remoteAddress ?? "unknown";
     const now = Date.now();
+    if (now - lastSweep >= 60000) {
+      // Buang bucket kedaluwarsa supaya Map tidak tumbuh tanpa batas.
+      for (const [key, bucket] of buckets) {
+        if (now > bucket.resetAt) buckets.delete(key);
+      }
+      lastSweep = now;
+    }
+    const key = rateLimitKey(req);
     const bucket = buckets.get(key);
     if (!bucket || now > bucket.resetAt) {
       buckets.set(key, { count: 1, resetAt: now + 60000 });
@@ -624,7 +751,7 @@ function createContext(req, res, query, url, store, params) {
     handleHolidays: (yearFromPath) => handleHolidays(ctx, yearFromPath),
     handleYears: () => handleYears(ctx),
     handleMeta: () => handleMeta(ctx),
-    handleCheck: (dateFromPath) => handleCheck(ctx, dateFromPath),
+    handleCheck: (dateFromPath, options) => handleCheck(ctx, dateFromPath, options),
     handleNext: () => handleNext(ctx),
     handleUpcoming: () => handleUpcoming(ctx),
     handleIcal: () => handleIcal(ctx),
@@ -646,9 +773,12 @@ export async function createServer({ store: providedStore = null, log = console 
 
   const server = http.createServer(async (req, res) => {
     const started = Date.now();
-    const { url, query } = parseQuery(req.url ?? "/");
-    const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    let pathname = req.url ?? "/";
     try {
+      // Parsing URL harus di dalam try: request target aneh (mis. "//[") dulu
+      // melempar ERR_INVALID_URL di luar blok catch dan mematikan proses.
+      const { url, query } = parseQuery(req.url ?? "/");
+      pathname = url.pathname.replace(/\/+$/, "") || "/";
       if (req.method === "OPTIONS") {
         send(req, res, 204, "", { ttl: 0 });
         return;
@@ -678,7 +808,14 @@ export async function createServer({ store: providedStore = null, log = console 
     } catch (error) {
       const status = error?.status ?? 500;
       if (status >= 500) log.error?.("[api] error:", error);
-      sendError(req, res, status, error?.code ?? "internal_error", error?.message ?? "Terjadi kesalahan");
+      if (res.headersSent) {
+        res.end();
+      } else {
+        // Jangan bocorkan detail internal (message/stack) untuk error 5xx.
+        const message =
+          status >= 500 ? "Terjadi kesalahan pada server" : error?.message ?? "Permintaan tidak valid";
+        sendError(req, res, status, error?.code ?? "internal_error", message);
+      }
     } finally {
       log.info?.(`[api] ${req.method} ${pathname} ${res.statusCode} ${Date.now() - started}ms`);
     }

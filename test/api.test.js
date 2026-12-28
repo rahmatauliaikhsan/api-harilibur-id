@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -17,9 +18,13 @@ import {
   parseItemList,
   parseOfficialHolidayPage,
 } from "../src/lib/parse-official.js";
+import { selectSkbFeedItems } from "../src/lib/sources.js";
 import { HolidayStore, similarHolidayNames } from "../src/lib/store.js";
+import { REJECTED_RETRY_MS, Updater, selectPendingDetections } from "../src/lib/updater.js";
 import { buildISO, dayNameID, isWeekendISO, todayISO } from "../src/lib/utils.js";
-import { buildIcal, createServer } from "../src/server.js";
+import { buildIcal, config, createServer } from "../src/server.js";
+
+const SILENT_LOG = { info() {}, warn() {}, error() {} };
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATA_DIR = path.join(ROOT_DIR, "data");
@@ -204,6 +209,18 @@ describe("parser halaman resmi SKB", () => {
       ).signedAt,
       "2025-09-19",
     );
+  });
+
+  it("menerima tanggal SKB perubahan yang ditandatangani pada tahun yang sama", () => {
+    const metadata = extractSkbMetadata(
+      "SKB Nomor: 933 Tahun 2025 tentang Perubahan Atas SKB Nomor 1017 Tahun 2024 " +
+        "tentang Hari Libur Nasional dan Cuti Bersama Tahun 2025. " +
+        "Ditetapkan di Jakarta pada 7 Agustus 2025. 18 Agustus 2025 (Senin): Cuti Bersama",
+      2025,
+    );
+    assert.equal(metadata.signedAt, "2025-08-07");
+    assert.equal(metadata.declaredYear, 2025);
+    assert.equal(metadata.isAmendment, true);
   });
 
   for (const fixture of [
@@ -405,7 +422,129 @@ describe("HTTP API", () => {
     );
     assert.match(ics, /DTSTART;VALUE=DATE:20260101/);
     assert.match(ics, /DTEND;VALUE=DATE:20260102/);
+    assert.match(ics, /STATUS:CONFIRMED/);
     assert.ok(ics.endsWith("\r\n"));
+  });
+
+  it("menandai event tentative sebagai TENTATIVE dan menyebut sumber komunitas", () => {
+    const ics = buildIcal(
+      [
+        {
+          date: "2028-01-01",
+          name: "Tahun Baru 2028 Masehi",
+          type: "national_holiday",
+          type_label: "Hari Libur Nasional",
+          tentative: true,
+          sourceKind: "community",
+        },
+      ],
+      { year: 2028 },
+    );
+    assert.match(ics, /STATUS:TENTATIVE/);
+    assert.match(ics, /sumber: feed komunitas/);
+    assert.ok(!/STATUS:CONFIRMED/.test(ics));
+  });
+
+  it("mendukung weak ETag dan ETag iCalendar yang stabil antar detik", async () => {
+    const first = await fetch(`${baseUrl}/api/holidays/2027`);
+    const etag = first.headers.get("etag");
+    const weak = await fetch(`${baseUrl}/api/holidays/2027`, { headers: { "if-none-match": `W/${etag}` } });
+    assert.equal(weak.status, 304);
+
+    const ics1 = await fetch(`${baseUrl}/api/holidays/2026?format=ics`);
+    assert.equal(ics1.status, 200);
+    const icsEtag = ics1.headers.get("etag");
+    const icsBody1 = await ics1.text();
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const ics2 = await fetch(`${baseUrl}/api/holidays/2026?format=ics`);
+    const icsBody2 = await ics2.text();
+    // Body boleh berbeda pada DTSTAMP, tetapi ETag harus tetap sama.
+    assert.notEqual(icsBody1, icsBody2);
+    assert.equal(ics2.headers.get("etag"), icsEtag);
+    const revalidated = await fetch(`${baseUrl}/api/holidays/2026?format=ics`, {
+      headers: { "if-none-match": icsEtag },
+    });
+    assert.equal(revalidated.status, 304);
+  });
+
+  it("menolak parameter angka yang mengandung karakter lain", async () => {
+    const year = await fetch(`${baseUrl}/api/holidays?year=2026abc`);
+    assert.equal(year.status, 400);
+    assert.equal((await year.json()).error.code, "invalid_parameter");
+
+    const limit = await fetch(`${baseUrl}/api/next?from=2026-09-26&limit=2abc`);
+    assert.equal(limit.status, 400);
+  });
+
+  it("tahun tanpa data mengembalikan 404 untuk JSON maupun iCalendar", async () => {
+    const json = await fetch(`${baseUrl}/api/holidays/2030`);
+    assert.equal(json.status, 404);
+    const ics = await fetch(`${baseUrl}/api/holidays/2030?format=ics`);
+    assert.equal(ics.status, 404);
+    assert.equal((await ics.json()).error.code, "data_not_found");
+    const legacy = await fetch(`${baseUrl}/api/ical?year=2030`);
+    assert.equal(legacy.status, 404);
+  });
+
+  it("GET /api/check untuk tahun tanpa data tidak mengklaim hari kerja", async () => {
+    const response = await fetch(`${baseUrl}/api/check/2030-01-01`);
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(body.error.code, "data_not_found");
+  });
+
+  it("tidak meng-cache lama endpoint yang bergantung pada tanggal hari ini", async () => {
+    for (const path of ["/api/today", "/api/check", "/api/next?limit=1", "/api/upcoming?days=5"]) {
+      const response = await fetch(`${baseUrl}${path}`);
+      assert.ok([200, 404].includes(response.status), path);
+      assert.equal(response.headers.get("cache-control"), "no-store", path);
+    }
+    const fixed = await fetch(`${baseUrl}/api/next?from=2026-09-26&limit=1`);
+    assert.equal(fixed.status, 200);
+    assert.match(fixed.headers.get("cache-control"), /^public, max-age=/);
+  });
+
+  it("POST /api/refresh menolak token di query dan request proxy tanpa ADMIN_TOKEN", async () => {
+    const previousToken = config.adminToken;
+    try {
+      config.adminToken = "rahasia-uji";
+      const wrongHeader = await fetch(`${baseUrl}/api/refresh`, {
+        method: "POST",
+        headers: { "x-api-key": "salah" },
+      });
+      assert.equal(wrongHeader.status, 401);
+      const viaQuery = await fetch(`${baseUrl}/api/refresh?token=rahasia-uji`, { method: "POST" });
+      assert.equal(viaQuery.status, 401);
+
+      config.adminToken = "";
+      const viaProxy = await fetch(`${baseUrl}/api/refresh`, {
+        method: "POST",
+        headers: { "x-forwarded-for": "203.0.113.9" },
+      });
+      assert.equal(viaProxy.status, 403);
+    } finally {
+      config.adminToken = previousToken;
+    }
+  });
+
+  it("tidak crash oleh request target tidak valid dan tetap melayani request berikutnya", async () => {
+    const { port } = server.address();
+    const rawResponse = await new Promise((resolve, reject) => {
+      const socket = net.connect(port, "127.0.0.1", () => {
+        socket.write("GET //[ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+      });
+      let data = "";
+      socket.setTimeout(5000, () => socket.destroy(new Error("timeout")));
+      socket.on("data", (chunk) => {
+        data += chunk;
+      });
+      socket.on("end", () => resolve(data));
+      socket.on("error", reject);
+    });
+    // Yang penting: server membalas (400/404) dan proses tidak mati.
+    assert.match(rawResponse, /^HTTP\/1\.1 (400|404)/);
+    const health = await fetch(`${baseUrl}/health`);
+    assert.equal(health.status, 200);
   });
 });
 
@@ -445,6 +584,22 @@ describe("penggabungan data multi-sumber", () => {
               type: "national_holiday",
               tentative: true,
               sourceId: "guangrei-calendar",
+            },
+            {
+              // Nager.Date selalu mengirim tentative:false; tahun draft tetap wajib tentative.
+              date: "2028-01-26",
+              name: "Tahun Baru Imlek 2579 Kongzili",
+              type: "national_holiday",
+              tentative: false,
+              sourceId: "nager-date-id",
+            },
+            {
+              // Tahun yang belum punya SKB terkurasi sama sekali (hanya feed komunitas).
+              date: "2031-01-01",
+              name: "Tahun Baru 2031 Masehi",
+              type: "national_holiday",
+              tentative: false,
+              sourceId: "nager-date-id",
             },
           ],
         },
@@ -489,6 +644,320 @@ describe("penggabungan data multi-sumber", () => {
     assert.equal(store.yearData(2026).conflicts.filter((conflict) => conflict.date === "2026-05-28").length, 0);
     assert.equal(similarHolidayNames("Iduladha 1447 Hijriah", "Idul Adha (Lebaran Haji)"), true);
     assert.equal(similarHolidayNames("Tahun Baru Imlek 2578 Kongzili", "Tahun Baru 2027 Masehi"), false);
+  });
+
+  it("memaksa tentative true untuk tahun draft dan tahun yang hanya bersumber komunitas", () => {
+    const draft = store.yearData(2028);
+    assert.equal(draft.status, "draft");
+    assert.ok(draft.entries.some((entry) => entry.date === "2028-01-26" && entry.sourceKind === "community"));
+    for (const entry of draft.entries) {
+      assert.equal(entry.tentative, true, `entri draft ${entry.date} harus tentative`);
+    }
+
+    const communityOnly = store.yearData(2031);
+    assert.equal(communityOnly.sourceKind, "community");
+    assert.ok(communityOnly.entries.length > 0);
+    for (const entry of communityOnly.entries) {
+      assert.equal(entry.tentative, true, `entri komunitas ${entry.date} harus tentative`);
+    }
+  });
+
+  it("menandai tahun komunitas sebagai draft di /api/years dan freshness", async () => {
+    const server = await createServer({ store, log: SILENT_LOG });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      const years = await (await fetch(`${base}/api/years`)).json();
+      assert.equal(years.data.years.find((item) => item.year === 2028).isDraft, true);
+      assert.equal(years.data.years.find((item) => item.year === 2031).isDraft, true);
+      const meta = await (await fetch(`${base}/api/meta`)).json();
+      assert.ok(meta.data.freshness.draftYears.includes(2028));
+      assert.ok(meta.data.freshness.draftYears.includes(2031));
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it("verifikasi mengabaikan entri amandemen manual saat membandingkan dengan lampiran SKB induk", async () => {
+    const cacheDir = await fs.mkdtemp(path.join(os.tmpdir(), "api-harilibur-verif-"));
+    try {
+      const isolated = await new HolidayStore({ dataDir: DATA_DIR, cacheDir, log: SILENT_LOG }).init();
+      const curated = isolated.curated.get(2025);
+      const baseEntries = curated.entries
+        .filter((entry) => !entry.amendedBy)
+        .map((entry) => ({ date: entry.date, name: entry.name, type: entry.type }));
+      const verification = isolated.buildVerification(curated, [
+        {
+          url: "https://contoh.test/skb-2025",
+          sourceId: "setkab",
+          via: "slug",
+          fetchedAt: "2026-12-28T00:00:00.000Z",
+          metadata: { signedAt: "2024-10-14" },
+          counts: {},
+          entries: baseEntries,
+        },
+      ]);
+      assert.ok(curated.entries.some((entry) => entry.amendedBy), "2025 harus punya entri amandemen");
+      assert.equal(verification.matchesOfficial, true);
+      assert.deepEqual(verification.missingInOfficial, []);
+      assert.deepEqual(verification.extraInOfficial, []);
+    } finally {
+      await fs.rm(cacheDir, { recursive: true, force: true });
+    }
+  });
+});
+
+/* -------------------- filter feed & ketahanan updater --------------------- */
+
+describe("filter feed resmi", () => {
+  it("hanya menerima berita yang relevan dengan hari libur/cuti bersama", () => {
+    const items = [
+      {
+        title: "Kemenko PMK Matangkan SKB Pencegahan Kekerasan di Kampus",
+        link: "https://www.kemenkopmk.go.id/ciptakan-kampus-aman-kemenko-pmk-matangkan-skb-pencegahan-kekerasan",
+      },
+      {
+        title: "Pemerintah Tetapkan Hari Libur Nasional dan Cuti Bersama Tahun 2027",
+        link: "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2027/",
+      },
+      {
+        title: "Perubahan SKB 3 Menteri tentang Hari Libur Nasional dan Cuti Bersama 2025",
+        link: "https://setkab.go.id/perubahan-skb-hari-libur-2025/",
+      },
+      {
+        title: "Berita lain tentang ekonomi",
+        link: "https://setkab.go.id/berita-ekonomi/",
+      },
+    ];
+    const selected = selectSkbFeedItems(items);
+    assert.deepEqual(
+      selected.map((item) => item.link),
+      [items[1].link, items[2].link],
+    );
+    assert.equal(selected[0].year, 2027);
+    assert.equal(selected[0].isAmendment, false);
+    assert.equal(selected[1].isAmendment, true);
+  });
+});
+
+describe("Updater: ketahanan cache & bookkeeping", () => {
+  it("tidak menghapus cache komunitas saat semua sumber gagal", async () => {
+    const cacheDir = await fs.mkdtemp(path.join(os.tmpdir(), "api-harilibur-upd-"));
+    try {
+      const old = {
+        fetchedAt: "2026-12-20T00:00:00.000Z",
+        entries: [
+          {
+            date: "2029-01-01",
+            name: "Tahun Baru 2029 Masehi",
+            type: "national_holiday",
+            tentative: true,
+            sourceId: "nager-date-id",
+          },
+        ],
+        sources: [],
+        errors: [],
+      };
+      await fs.writeFile(path.join(cacheDir, "community.json"), JSON.stringify(old));
+      const updater = new Updater({
+        cacheDir,
+        curatedYears: [2024, 2025, 2026, 2027, 2028],
+        log: SILENT_LOG,
+        delayMs: 0,
+        fetchJson: async () => {
+          throw new Error("jaringan mati");
+        },
+      });
+      const result = await updater.refreshCommunity({ years: [2029] });
+      assert.equal(result.ok, false);
+      assert.equal(result.preserved, true);
+
+      const cache = JSON.parse(await fs.readFile(path.join(cacheDir, "community.json"), "utf8"));
+      assert.equal(cache.entries.length, 1);
+      assert.equal(cache.entries[0].date, "2029-01-01");
+      assert.equal(cache.fetchedAt, old.fetchedAt);
+
+      const state = JSON.parse(await fs.readFile(path.join(cacheDir, "state.json"), "utf8"));
+      assert.equal(state.community.ok, false);
+      assert.equal(state.community.refreshedAt, null);
+      assert.equal(await updater.isStale("community", { ttlMs: 60 * 60 * 1000 }), true);
+    } finally {
+      await fs.rm(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it("menggabungkan hasil sumber komunitas yang berhasil dengan cache sumber yang gagal", async () => {
+    const cacheDir = await fs.mkdtemp(path.join(os.tmpdir(), "api-harilibur-upd-"));
+    try {
+      await fs.writeFile(
+        path.join(cacheDir, "community.json"),
+        JSON.stringify({
+          fetchedAt: "2026-12-20T00:00:00.000Z",
+          entries: [
+            {
+              date: "2029-01-01",
+              name: "Tahun Baru Lama Dari Guangrei",
+              type: "national_holiday",
+              tentative: false,
+              sourceId: "guangrei-calendar",
+            },
+            {
+              date: "2029-08-17",
+              name: "Kemerdekaan Lama Dari Nager",
+              type: "national_holiday",
+              tentative: false,
+              sourceId: "nager-date-id",
+            },
+          ],
+          sources: [],
+          errors: [],
+        }),
+      );
+      const updater = new Updater({
+        cacheDir,
+        curatedYears: [2024, 2025, 2026, 2027, 2028],
+        log: SILENT_LOG,
+        delayMs: 0,
+        fetchJson: async (url) => {
+          if (url.includes("calendar.json")) {
+            return {
+              json: {
+                "2029-01-01": { holiday: true, summary: "Tahun Baru 2029 Masehi" },
+                "2029-02-01": { holiday: true, summary: "Libur Uji Baru" },
+              },
+            };
+          }
+          throw new Error("HTTP 403");
+        },
+      });
+      const result = await updater.refreshCommunity({ years: [2029] });
+      assert.equal(result.ok, false);
+      const names = result.entries.map((entry) => entry.name);
+      assert.ok(names.includes("Tahun Baru 2029 Masehi"), "entri guangrei baru harus masuk");
+      assert.ok(names.includes("Libur Uji Baru"));
+      assert.ok(names.includes("Kemerdekaan Lama Dari Nager"), "entri nager lama harus dipertahankan");
+      assert.ok(!names.includes("Tahun Baru Lama Dari Guangrei"), "entri guangrei lama diganti data baru");
+
+      const state = JSON.parse(await fs.readFile(path.join(cacheDir, "state.json"), "utf8"));
+      assert.equal(state.community.ok, false);
+      assert.ok(state.community.refreshedAt, "refresh sebagian tetap mencatat waktu refresh");
+    } finally {
+      await fs.rm(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it("membersihkan rejected dari URL accepted dan duplikat saat membaca cache", async () => {
+    const cacheDir = await fs.mkdtemp(path.join(os.tmpdir(), "api-harilibur-upd-"));
+    try {
+      await fs.writeFile(
+        path.join(cacheDir, "official.json"),
+        JSON.stringify({
+          fetchedAt: "2026-12-28T00:00:00.000Z",
+          articles: [
+            { url: "https://contoh.test/a", status: "accepted", year: 2026, fetchedAt: "2026-12-28T00:00:00.000Z" },
+          ],
+          rejected: [
+            { url: "https://contoh.test/a", status: "rejected", warnings: [] },
+            { url: "https://contoh.test/b", status: "rejected", warnings: [] },
+            { url: "https://contoh.test/b", status: "rejected", warnings: [] },
+            { url: "https://contoh.test/c", status: "rejected", warnings: [] },
+          ],
+          errors: [],
+        }),
+      );
+      const updater = new Updater({ cacheDir, log: SILENT_LOG, delayMs: 0 });
+      const official = await updater.readOfficial();
+      assert.deepEqual(
+        official.rejected.map((item) => item.url),
+        ["https://contoh.test/b", "https://contoh.test/c"],
+      );
+    } finally {
+      await fs.rm(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it("memprioritaskan URL baru (tahun terbaru) di atas refetch cache saat kuota fetch terbatas", () => {
+    const now = Date.parse("2026-12-28T00:00:00.000Z");
+    const detections = [
+      { url: "https://x.test/lama-2025", via: "slug", year: 2025 },
+      { url: "https://x.test/lama-2026", via: "slug", year: 2026 },
+      { url: "https://x.test/feed-lama", via: "setkab-feed", year: 2026 },
+      { url: "https://x.test/baru-2028", via: "slug", year: 2028 },
+      { url: "https://x.test/baru-2029", via: "slug", year: 2029 },
+      { url: "https://x.test/ditolak-baru", via: "search", year: 2029 },
+      { url: "https://x.test/cari-2029", via: "search", year: 2029 },
+    ];
+    const articles = ["lama-2025", "lama-2026", "feed-lama"].map((name) => ({
+      url: `https://x.test/${name}`,
+      status: "accepted",
+      fetchedAt: "2026-12-27T00:00:00.000Z",
+    }));
+    const rejected = [
+      { url: "https://x.test/ditolak-baru", status: "rejected", fetchedAt: "2026-12-27T00:00:00.000Z" },
+    ];
+    const pending = selectPendingDetections(detections, {
+      articles,
+      rejected,
+      force: true,
+      maxArticles: 4,
+      now,
+      ttlMs: 6 * 60 * 60 * 1000,
+    });
+    const urls = pending.map((item) => item.url);
+    assert.deepEqual(urls.slice(0, 2), ["https://x.test/baru-2029", "https://x.test/baru-2028"]);
+    assert.ok(
+      urls
+        .slice(2)
+        .every((url) =>
+          ["https://x.test/lama-2025", "https://x.test/lama-2026", "https://x.test/feed-lama"].includes(url),
+        ),
+      `sisa kuota harus untuk verifikasi accepted, dapat: ${urls.join(", ")}`,
+    );
+    assert.ok(!urls.includes("https://x.test/ditolak-baru"), "URL ditolak belum lewat masa tenggang");
+    assert.ok(!urls.includes("https://x.test/cari-2029"), "kandidat pencarian kalah prioritas");
+
+    // Setelah masa tenggang 7 hari, URL yang ditolak boleh dicoba lagi.
+    const later = now + REJECTED_RETRY_MS + 24 * 60 * 60 * 1000;
+    const retried = selectPendingDetections(detections, {
+      articles,
+      rejected,
+      force: true,
+      maxArticles: 10,
+      now: later,
+      ttlMs: 6 * 60 * 60 * 1000,
+    });
+    assert.ok(retried.some((item) => item.url === "https://x.test/ditolak-baru"));
+  });
+});
+
+describe("handler Vercel", () => {
+  it("tidak membocorkan stack trace pada error 500", async () => {
+    const { default: vercelHandler } = await import("../api/index.js");
+    const res = {
+      statusCode: 200,
+      headers: {},
+      headersSent: false,
+      setHeader(name, value) {
+        this.headers[name.toLowerCase()] = value;
+      },
+      end(body) {
+        this.body = body;
+        this.headersSent = true;
+      },
+    };
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      await vercelHandler({ url: "http://[", headers: {} }, res);
+    } finally {
+      console.error = originalError;
+    }
+    assert.equal(res.statusCode, 500);
+    const payload = JSON.parse(res.body);
+    assert.equal(payload.ok, false);
+    assert.equal(payload.error.code, "internal_error");
+    assert.ok(!("stack" in payload));
+    assert.ok(!JSON.stringify(payload).includes("Invalid URL"));
   });
 });
 

@@ -83,16 +83,14 @@ async function main() {
     log: console,
   });
 
+  let dryRunSkipped = 0;
   if (args.dryRun) {
-    const write = updater.writeCache.bind(updater);
-    let skipped = 0;
     updater.writeCache = async () => {
-      skipped += 1;
+      dryRunSkipped += 1;
       return "<dry-run>";
     };
     updater.mergeState = async () => ({ "<dry-run>": true });
-    void write;
-    console.log(`[refresh] mode dry-run: cache tidak ditulis (${skipped} file dilewati)`);
+    console.log("[refresh] mode dry-run: cache tidak ditulis");
   }
 
   console.log(`[refresh] tahun terkurasi: ${store.curatedYears().join(", ") || "(kosong)"}`);
@@ -102,6 +100,9 @@ async function main() {
     force: args.force,
     ttlMs: args.force ? 0 : undefined,
   });
+  if (args.dryRun) {
+    console.log(`[refresh] mode dry-run selesai: ${dryRunSkipped} penulisan cache dilewati`);
+  }
 
   const official = summary.results.official;
   if (official) {

@@ -166,10 +166,13 @@ export class HolidayStore {
       .map((article) => ({
         ...article,
         year: Number(article.year),
+        // Jangan pakai fetchedAt sebagai tanggal efektif: artikel tanpa tanggal
+        // terbit/tanda tangan tidak boleh dianggap lebih baru dari baseline terkurasi.
         effectiveAt:
           article.metadata?.signedAt ??
-          (article.pubDate ? new Date(article.pubDate).toISOString().slice(0, 10) : null) ??
-          (article.fetchedAt ? article.fetchedAt.slice(0, 10) : null),
+          (article.pubDate && Number.isFinite(Date.parse(article.pubDate))
+            ? new Date(article.pubDate).toISOString().slice(0, 10)
+            : null),
       }));
   }
 
@@ -239,11 +242,12 @@ export class HolidayStore {
       status: "community",
       sourceKind: communityEntries.length ? "community" : "none",
       skb: null,
+      // Tahun tanpa SKB (hanya feed komunitas) belum resmi: seluruh entri dianggap tentative.
       entries: communityEntries.map((entry) => ({
         date: entry.date,
         name: entry.name,
         type: entry.type,
-        tentative: Boolean(entry.tentative),
+        tentative: true,
         sourceKind: "community",
         sourceUrl: entry.sourceId ?? null,
       })),
@@ -261,12 +265,19 @@ export class HolidayStore {
     const curatedDates = new Set(
       curated.entries.filter((entry) => entry.type !== "observance").map((entry) => entry.date),
     );
+    // Entri hasil amandemen manual (amendedBy) memang tidak ada di lampiran SKB induk,
+    // jadi jangan dihitung sebagai "hilang di artikel resmi".
+    const curatedBaseDates = new Set(
+      curated.entries
+        .filter((entry) => entry.type !== "observance" && !entry.amendedBy)
+        .map((entry) => entry.date),
+    );
     const officialDates = new Set(
       relevant.flatMap((article) =>
         (article.entries ?? []).filter((entry) => entry.type !== "observance").map((entry) => entry.date),
       ),
     );
-    const missingInOfficial = [...curatedDates].filter((date) => !officialDates.has(date)).sort();
+    const missingInOfficial = [...curatedBaseDates].filter((date) => !officialDates.has(date)).sort();
     const extraInOfficial = [...officialDates].filter((date) => !curatedDates.has(date)).sort();
     const newest = relevant[0];
     return {
@@ -284,7 +295,7 @@ export class HolidayStore {
         isAmendment: Boolean(article.isAmendment),
         counts: article.counts,
       })),
-      note: "Perbandingan otomatis terhadap lampiran SKB pada artikel resmi yang diparse.",
+      note: "Perbandingan otomatis terhadap lampiran SKB induk pada artikel resmi yang diparse; entri hasil amandemen (amendedBy) tidak dihitung hilang.",
     };
   }
 
@@ -294,6 +305,12 @@ export class HolidayStore {
     const communityEntries = (this.community.entries ?? []).filter(
       (entry) => yearOf(entry.date) === year && (includeObservance || entry.type !== "observance"),
     );
+
+    // Tahun draft / tahun yang hanya bersumber dari feed komunitas belum resmi:
+    // seluruh entri wajib tentative, termasuk entri komunitas (mis. Nager.Date
+    // selalu mengirim tentative:false). Jangan pernah meloloskan tentative:false
+    // untuk tahun yang belum punya SKB.
+    const forceTentative = base.status === "draft" || base.sourceKind === "community";
 
     const entries = [...base.entries];
     const conflicts = [];
@@ -311,7 +328,7 @@ export class HolidayStore {
         date: communityEntry.date,
         name: communityEntry.name,
         type: communityEntry.type,
-        tentative: Boolean(communityEntry.tentative),
+        tentative: forceTentative ? true : Boolean(communityEntry.tentative),
         sourceKind: "community",
         sourceUrl: communityEntry.sourceId ?? null,
       };
@@ -334,7 +351,7 @@ export class HolidayStore {
     }
 
     const decorated = uniqueBy(sortByDate(entries), (entry) => `${entry.date}|${entry.type}`).map((entry) =>
-      this.decorate(entry),
+      this.decorate(forceTentative ? { ...entry, tentative: true } : entry),
     );
     return {
       year,
@@ -416,21 +433,25 @@ export class HolidayStore {
     const isTanggalMerah = entries.some((entry) => entry.is_tanggal_merah);
     const isWeekend = isWeekendISO(isoDate);
     const primary = entries.find((entry) => entry.is_tanggal_merah) ?? entries[0] ?? null;
+    // Tanpa data sama sekali (tahun belum tersedia), status hari kerja tidak diketahui:
+    // jangan mengklaim is_workday: true untuk tanggal yang mungkin libur nasional.
+    const dataAvailable = merged.sourceKind !== "none";
     return {
       date: isoDate,
       day: dayNameID(isoDate),
       year,
+      dataAvailable,
       is_weekend: isWeekend,
       is_libur_nasional: entries.some((entry) => entry.is_libur_nasional),
       is_cuti_bersama: entries.some((entry) => entry.is_cuti_bersama),
       is_tanggal_merah: isTanggalMerah,
-      is_workday: !isWeekend && !isTanggalMerah,
+      is_workday: dataAvailable ? !isWeekend && !isTanggalMerah : null,
       name: primary ? primary.name : null,
       type: primary ? primary.type : null,
       tentative: Boolean(primary?.tentative),
       entries,
       sourceKind: merged.sourceKind,
-      next_workday: withNextWorkday ? this.nextWorkday(isoDate) : null,
+      next_workday: dataAvailable && withNextWorkday ? this.nextWorkday(isoDate) : null,
     };
   }
 
