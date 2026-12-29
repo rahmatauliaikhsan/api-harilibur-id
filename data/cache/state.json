@@ -1,10 +1,10 @@
 {
   "community": {
-    "refreshedAt": "2026-12-28T08:12:16.322Z",
+    "refreshedAt": "2026-12-29T08:21:55.441Z",
     "ok": true
   },
   "official": {
-    "refreshedAt": "2026-12-28T08:14:41.913Z",
+    "refreshedAt": "2026-12-29T08:23:13.296Z",
     "ok": true
   },
   "errors": [
@@ -190,13 +190,15 @@
     }
   ],
   "lastRun": {
-    "startedAt": "2026-12-28T08:12:15.742Z",
-    "finishedAt": "2026-12-28T08:14:41.916Z",
+    "startedAt": "2026-12-29T08:21:55.018Z",
+    "finishedAt": "2026-12-29T08:23:13.299Z",
     "skipped": [],
     "results": {
       "community": {
-        "fetchedAt": "2026-12-28T08:12:16.322Z",
+        "fetchedAt": "2026-12-29T08:21:55.441Z",
         "entryCount": 136,
+        "ok": true,
+        "preserved": false,
         "sources": [
           {
             "id": "guangrei-calendar",
@@ -258,79 +260,12 @@
         "errors": []
       },
       "official": {
-        "fetchedAt": "2026-12-28T08:14:41.913Z",
+        "fetchedAt": "2026-12-29T08:23:13.296Z",
         "articleCount": 3,
-        "results": [
-          {
-            "url": "https://www.setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2026",
-            "sourceId": "setneg",
-            "via": "slug",
-            "year": 2026,
-            "status": "accepted",
-            "counts": {
-              "national_holiday": 17,
-              "joint_leave": 8
-            },
-            "warnings": []
-          },
-          {
-            "url": "https://www.setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2027",
-            "sourceId": "setneg",
-            "via": "slug",
-            "year": 2027,
-            "status": "accepted",
-            "counts": {
-              "national_holiday": 18,
-              "joint_leave": 8
-            },
-            "warnings": []
-          }
-        ],
-        "errors": [
-          {
-            "source": "setkab",
-            "url": "https://setkab.go.id/feed/",
-            "error": "The operation was aborted due to timeout"
-          },
-          {
-            "source": "setkab",
-            "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202028",
-            "error": "The operation was aborted due to timeout"
-          },
-          {
-            "source": "setkab",
-            "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202029",
-            "error": "The operation was aborted due to timeout"
-          },
-          {
-            "source": "setkab",
-            "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/",
-            "error": "The operation was aborted due to timeout"
-          }
-        ]
+        "results": [],
+        "errors": []
       }
     },
-    "errors": [
-      {
-        "source": "setkab",
-        "url": "https://setkab.go.id/feed/",
-        "error": "The operation was aborted due to timeout"
-      },
-      {
-        "source": "setkab",
-        "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202028",
-        "error": "The operation was aborted due to timeout"
-      },
-      {
-        "source": "setkab",
-        "url": "https://setkab.go.id/?s=SKB%20tiga%20menteri%20hari%20libur%20nasional%20dan%20cuti%20bersama%202029",
-        "error": "The operation was aborted due to timeout"
-      },
-      {
-        "source": "setkab",
-        "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2025/",
-        "error": "The operation was aborted due to timeout"
-      }
-    ]
+    "errors": []
   }
 }

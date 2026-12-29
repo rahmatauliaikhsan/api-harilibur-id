@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-28T08:12:16.322Z",
+  "fetchedAt": "2026-12-29T08:21:55.441Z",
   "entries": [
     {
       "date": "2024-01-01",
@@ -1585,5 +1585,6 @@
       "upstreamUpdated": null
     }
   ],
-  "errors": []
+  "errors": [],
+  "ok": true
 }
