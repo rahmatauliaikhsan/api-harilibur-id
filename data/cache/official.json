@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-30T07:58:13.008Z",
+  "fetchedAt": "2026-12-31T07:59:51.407Z",
   "articles": [
     {
       "id": "32da4bd49dca",
@@ -598,5 +598,11 @@
       "entries": []
     }
   ],
-  "errors": []
+  "errors": [
+    {
+      "source": "setkab",
+      "url": "https://setkab.go.id/pemerintah-tetapkan-hari-libur-nasional-dan-cuti-bersama-tahun-2028/",
+      "error": "The operation was aborted due to timeout"
+    }
+  ]
 }
