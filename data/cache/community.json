@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-31T07:58:17.224Z",
+  "fetchedAt": "2027-01-01T08:25:17.963Z",
   "entries": [
     {
       "date": "2024-01-01",
@@ -1525,6 +1525,96 @@
       "metadata": {
         "englishName": "Christmas Day"
       }
+    },
+    {
+      "date": "2030-01-01",
+      "name": "Tahun Baru Masehi",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "New Year's Day"
+      }
+    },
+    {
+      "date": "2030-02-03",
+      "name": "Tahun Baru Imlek",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Chinese New Year"
+      }
+    },
+    {
+      "date": "2030-04-19",
+      "name": "Wafat Yesus Kristus",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Good Friday"
+      }
+    },
+    {
+      "date": "2030-04-21",
+      "name": "Kebangkitan Yesus Kristus (Paskah)",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Easter Sunday"
+      }
+    },
+    {
+      "date": "2030-05-01",
+      "name": "Hari Buruh Internasional",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Labour Day"
+      }
+    },
+    {
+      "date": "2030-05-30",
+      "name": "Kenaikan Yesus Kristus",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Ascension Day"
+      }
+    },
+    {
+      "date": "2030-06-01",
+      "name": "Hari Lahir Pancasila",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Pancasila Day"
+      }
+    },
+    {
+      "date": "2030-08-17",
+      "name": "Hari Ulang Tahun Kemerdekaan Republik Indonesia",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Independence Day"
+      }
+    },
+    {
+      "date": "2030-12-25",
+      "name": "Kelahiran Yesus Kristus",
+      "type": "national_holiday",
+      "tentative": false,
+      "sourceId": "nager-date-id",
+      "metadata": {
+        "englishName": "Christmas Day"
+      }
     }
   ],
   "sources": [
@@ -1580,6 +1670,14 @@
       "id": "nager-date-id",
       "label": "Nager.Date — PublicHolidays (ID)",
       "url": "https://date.nager.at/api/v3/PublicHolidays/2029/ID",
+      "ok": true,
+      "count": 9,
+      "upstreamUpdated": null
+    },
+    {
+      "id": "nager-date-id",
+      "label": "Nager.Date — PublicHolidays (ID)",
+      "url": "https://date.nager.at/api/v3/PublicHolidays/2030/ID",
       "ok": true,
       "count": 9,
       "upstreamUpdated": null
