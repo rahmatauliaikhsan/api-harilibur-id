@@ -1,10 +1,10 @@
 {
   "community": {
-    "refreshedAt": "2027-01-01T08:25:17.963Z",
+    "refreshedAt": "2027-01-02T07:46:01.600Z",
     "ok": true
   },
   "official": {
-    "refreshedAt": "2027-01-01T08:26:30.670Z",
+    "refreshedAt": "2027-01-02T07:47:17.416Z",
     "ok": true
   },
   "errors": [
@@ -190,13 +190,13 @@
     }
   ],
   "lastRun": {
-    "startedAt": "2027-01-01T08:25:17.308Z",
-    "finishedAt": "2027-01-01T08:26:30.672Z",
+    "startedAt": "2027-01-02T07:46:01.075Z",
+    "finishedAt": "2027-01-02T07:47:17.420Z",
     "skipped": [],
     "results": {
       "community": {
-        "fetchedAt": "2027-01-01T08:25:17.963Z",
-        "entryCount": 145,
+        "fetchedAt": "2027-01-02T07:46:01.600Z",
+        "entryCount": 120,
         "ok": true,
         "preserved": false,
         "sources": [
@@ -205,8 +205,8 @@
             "label": "APIHariLibur_V2 (guangrei) — calendar.json",
             "url": "https://raw.githubusercontent.com/guangrei/APIHariLibur_V2/main/calendar.json",
             "ok": true,
-            "count": 55,
-            "upstreamUpdated": "20261123 17:05:40"
+            "count": 27,
+            "upstreamUpdated": "20270101 17:05:31"
           },
           {
             "id": "nager-date-id",
@@ -268,7 +268,7 @@
         "errors": []
       },
       "official": {
-        "fetchedAt": "2027-01-01T08:26:30.670Z",
+        "fetchedAt": "2027-01-02T07:47:17.416Z",
         "articleCount": 3,
         "results": [],
         "errors": []
